@@ -1,0 +1,96 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Grace Period Monitoring</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="sidebar">
+        <h2 style="text-align: start;">SMART CAMPUS PARKING SYSTEM</h2>
+        
+        <a href="/">Dashboard</a>
+        <a href="/enforcement">Parking Enforcement</a>
+        <a href="/violations">Violation Management</a>
+        <a href="/grace-periods" class="active">Grace Period Monitoring</a>
+    </div>
+
+    <div class="main-content">
+
+        <div class="header">
+            <h1>Grace Period Monitoring</h1>
+            <p>Monitor vehicles currently under the 10-minute grace period.</p>
+        </div>
+
+        <div class="card">
+
+            <h2>Active Grace Periods</h2>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Plate Number</th>
+                        <th>Role</th>
+                        <th>Parking Zone</th>
+                        <th>Start Time</th>
+                        <th>Time Remaining</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for vehicle in vehicles %}
+                    <tr>
+                        <td>{{ vehicle.plate_number }}</td>
+                        <td>{{ vehicle.user_role }}</td>
+                        <td>{{ vehicle.parking_zone }}</td>
+                        <td>{{ vehicle.start_time }}</td>
+                        <td class="countdown"
+                            data-seconds="{{ vehicle.time_remaining.split(':')[0]|int * 60 + vehicle.time_remaining.split(':')[1]|int }}">
+                            {{ vehicle.time_remaining }}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5">No active grace periods.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+<script>
+    function updateCountdowns() {
+
+        document.querySelectorAll(".countdown").forEach(cell => {
+
+            let seconds = parseInt(cell.dataset.seconds);
+
+            if (seconds > 0) {
+                seconds--;
+                cell.dataset.seconds = seconds;
+
+                let minutes = Math.floor(seconds / 60);
+                let remainingSeconds = seconds % 60;
+
+                cell.textContent =
+                    String(minutes).padStart(2, "0") + ":" +
+                    String(remainingSeconds).padStart(2, "0");
+            } else {
+                cell.textContent = "Expired";
+            }
+
+        });
+    }
+
+    setInterval(updateCountdowns, 1000);
+</script>
+</body>
+</html>

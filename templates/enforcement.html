@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Parking Enforcement</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <h2 style="text-align: start;">SMART CAMPUS PARKING SYSTEM</h2>
+
+        <a href="/">Dashboard</a>
+        <a href="/enforcement" class="active">Parking Enforcement</a>
+        <a href="/violations">Violation Management</a>
+        <a href="/grace-periods">Grace Period Monitoring</a>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+
+        <div class="header">
+            <h1>Parking Enforcement</h1>
+            <p>Check vehicle parking eligibility</p>
+        </div>
+
+        <div class="card">
+
+            <h2>Vehicle Information</h2>
+
+            <form method="POST">
+
+                <label>Vehicle Plate Number</label>
+                <input type="text" name="plate_number"
+                       placeholder="Example: ABC1234" required>
+
+                <label>Vehicle Owner Role</label>
+                <select name="role" required>
+                    <option value="">Select Role</option>
+                    <option value="Staff">Staff</option>
+                    <option value="Student">Student</option>
+                    <option value="Visitor">Visitor</option>
+                </select>
+
+                <label>Parking Zone</label>
+                <select name="zone" required>
+                    <option value="">Select Parking Zone</option>
+                    <option value="Staff">Staff Zone</option>
+                    <option value="Student">Student Zone</option>
+                    <option value="Visitor">Visitor Zone</option>
+                </select>
+
+                <button type="submit">Check Parking</button>
+                {% if message %}
+                    <div class="result">
+                        {{ message }}
+                    </div>
+                {% endif %}
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+</body>
+</html>
