@@ -14,17 +14,17 @@
         <h2 style="text-align: start;">SMART CAMPUS PARKING SYSTEM</h2>
 
         <a href="/">Dashboard</a>
-        <a href="/enforcement" class="active">Parking Enforcement</a>
         <a href="/violations">Violation Management</a>
         <a href="/grace-periods">Grace Period Monitoring</a>
+        <a href="/enforcement" class="active">Manual Vehicle Check</a>
     </div>
 
     <!-- Main Content -->
     <div class="main-content">
 
         <div class="header">
-            <h1>Parking Enforcement</h1>
-            <p>Check vehicle parking eligibility</p>
+            <h1>Manual Vehicle Check</h1>
+            <p>Manually check a vehicle's parking eligibility and identify parking violations.</p>
         </div>
 
         <div class="card">
@@ -53,7 +53,7 @@
                     <option value="Visitor">Visitor Zone</option>
                 </select>
 
-                <button type="submit">Check Parking</button>
+                <button type="submit">Check Vehicles</button>
                 {% if message %}
                     <div class="result">
                         {{ message }}
