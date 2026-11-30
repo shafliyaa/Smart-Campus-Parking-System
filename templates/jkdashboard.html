@@ -1,0 +1,50 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart Campus Parking System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <h2 style="text-align: start;">SMART CAMPUS PARKING SYSTEM</h2>
+
+        <a href="/" class="active">Dashboard</a>
+        <a href="/enforcement">Parking Enforcement</a>
+        <a href="/violations">Violation Management</a>
+        <a href="/grace-periods">Grace Period Monitoring</a>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+
+        <div class="header">
+            <h1>Hello, Welcome to Jabatan Keselamatan Dashboard!</h1>
+            <p>A centralized platform for managing and monitoring campus parking.</p>
+        </div>
+
+        <div class="cards">
+
+            <div class="card">
+                <h3>Active Grace Periods</h3>
+                <h2>{{ active_grace_periods }}</h2>
+            </div>
+
+            <div class="card">
+                <h3>Total Violations</h3>
+                <h2>{{ total_violations }}</h2>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+</body>
+</html>

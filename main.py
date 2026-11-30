@@ -7,14 +7,13 @@ import threading
 
 grace_periods = {}
 
-print("========== SMART CAMPUS PARKING SYSTEM ==========\n")
-print("1. Check parking eligibility")
-print("2. View violations")
-print("3. Update violations status")
-print("4. Delete violation status")
-print("5. Exit")
-
 def main_menu():
+    print("========== SMART CAMPUS PARKING SYSTEM ==========\n")
+    print("1. Check parking eligibility")
+    print("2. View violations")
+    print("3. Update violations status")
+    print("4. Delete violation status")
+    print("5. Exit")
     while True: 
         choice = input("Enter your choice: ")
 
@@ -171,12 +170,15 @@ def enforce_parking(plate_number, role, zone):
     result = check_parking(role, zone)
 
     if result == "Allowed":
-        print("Parking Allowed")
+        return "Parking Allowed"
     elif role == "Visitor":
         record_violation(plate_number, role, zone, "Unauthorized parking - Immediate clamping")
-        print("Visitor parking violation detected. JK will clamp the vehicle immediately.")
+        return "Visitor parking violation detected. JK will clamp the vehicle immediately."
     else:
+        print("Restricted parking detected!")
         start_grace_period(plate_number, role, zone)
+        return "Parking Violation! A 10-minute grace period applies."
+
 
 #Check expired grace period
 def enforce_grace_parking(plate_number):
@@ -234,12 +236,14 @@ def load_grace_periods():
 
     print(f"{len(grace_periods)} active grace period(s) loaded from database.")
 
-load_grace_periods()
+if __name__ == "__main__":
 
-monitor_thread = threading.Thread(
-    target=automatic_grace_monitor,
-    daemon=True
-)
-monitor_thread.start()
+    load_grace_periods()
 
-main_menu()
+    monitor_thread = threading.Thread(
+        target=automatic_grace_monitor,
+        daemon=True
+    )
+    monitor_thread.start()
+
+    main_menu()
