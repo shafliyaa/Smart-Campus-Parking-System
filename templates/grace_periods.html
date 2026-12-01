@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html>
 <head>
@@ -16,7 +15,6 @@
         <a href="/">Dashboard</a>
         <a href="/violations">Violation Management</a>
         <a href="/grace-periods" class="active">Grace Period Monitoring</a>
-        <a href="/enforcement" class="active">Manual Vehicle Check</a>
     </div>
 
     <div class="main-content">
@@ -42,22 +40,40 @@
                 </thead>
 
                 <tbody>
+                    <tbody id="grace-period-table">
+
                     {% for vehicle in vehicles %}
                     <tr>
                         <td>{{ vehicle.plate_number }}</td>
                         <td>{{ vehicle.user_role }}</td>
                         <td>{{ vehicle.parking_zone }}</td>
                         <td>{{ vehicle.start_time }}</td>
-                        <td class="countdown"
-                            data-seconds="{{ vehicle.time_remaining.split(':')[0]|int * 60 + vehicle.time_remaining.split(':')[1]|int }}">
-                            {{ vehicle.time_remaining }}
+
+                        <td>
+                            <div class="timer-container">
+
+                                <strong class="countdown"
+                                    data-seconds="{{ vehicle.time_remaining_seconds }}">
+                                    {{ vehicle.time_remaining }}
+                                </strong>
+
+                                <div class="timer-bar">
+                                    <div class="timer-progress"></div>
+                                </div>
+
+                                <span class="timer-status">Active</span>
+
+                            </div>
                         </td>
                     </tr>
+
                     {% else %}
                     <tr>
                         <td colspan="5">No active grace periods.</td>
                     </tr>
                     {% endfor %}
+
+                </tbody>
                 </tbody>
             </table>
 
@@ -67,30 +83,130 @@
 
 </div>
 <script>
+
     function updateCountdowns() {
 
-        document.querySelectorAll(".countdown").forEach(cell => {
+        document.querySelectorAll(".countdown").forEach(timer => {
 
-            let seconds = parseInt(cell.dataset.seconds);
+            let seconds = parseInt(timer.dataset.seconds);
 
             if (seconds > 0) {
                 seconds--;
-                cell.dataset.seconds = seconds;
+            }
 
-                let minutes = Math.floor(seconds / 60);
-                let remainingSeconds = seconds % 60;
+            timer.dataset.seconds = seconds;
 
-                cell.textContent =
+            let minutes = Math.floor(seconds / 60);
+            let remainingSeconds = seconds % 60;
+
+            if (seconds > 0) {
+                timer.textContent =
                     String(minutes).padStart(2, "0") + ":" +
                     String(remainingSeconds).padStart(2, "0");
             } else {
-                cell.textContent = "Expired";
+                timer.textContent = "00:00";
+            }
+
+            let container = timer.closest(".timer-container");
+            let progress = container.querySelector(".timer-progress");
+            let status = container.querySelector(".timer-status");
+
+            let percentage = (seconds / 600) * 100;
+
+            progress.style.width = percentage + "%";
+
+            timer.className = "countdown";
+
+            if (seconds > 300) {
+                timer.classList.add("timer-green");
+                status.textContent = "Active";
+            }
+            else if (seconds > 120) {
+                timer.classList.add("timer-orange");
+                status.textContent = "Warning";
+            }
+            else if (seconds > 0) {
+                timer.classList.add("timer-red");
+                status.textContent = "Final warning";
+            }
+            else {
+                timer.classList.add("timer-red");
+                status.textContent = "Expired";
+            }
+
+            progress.className = "timer-progress";
+
+            if (seconds > 300) {
+                progress.classList.add("timer-green-bg");
+            }
+            else if (seconds > 120) {
+                progress.classList.add("timer-orange-bg");
+            }
+            else {
+                progress.classList.add("timer-red-bg");
             }
 
         });
+
     }
 
+    updateCountdowns();
+
     setInterval(updateCountdowns, 1000);
+
+    async function refreshGracePeriods() {
+
+    const response = await fetch("/grace-periods-data");
+    const data = await response.json();
+
+    const table = document.getElementById("grace-period-table");
+
+    if (data.vehicles.length === 0) {
+        table.innerHTML = `
+            <tr>
+                <td colspan="5">No active grace periods.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    table.innerHTML = data.vehicles.map(vehicle => {
+
+        const seconds = vehicle.time_remaining_seconds;
+
+        const minutes = Math.floor(seconds / 60);
+        const remainingSeconds = seconds % 60;
+
+        const formattedTime =
+            String(minutes).padStart(2, "0") + ":" +
+            String(remainingSeconds).padStart(2, "0");
+
+        return `
+            <tr>
+                <td>${vehicle.plate_number}</td>
+                <td>${vehicle.user_role}</td>
+                <td>${vehicle.parking_zone}</td>
+                <td>${vehicle.start_time}</td>
+                <td>
+                    <div class="timer-container">
+                        <strong class="countdown"
+                            data-seconds="${seconds}">
+                            ${formattedTime}
+                        </strong>
+                        <div class="timer-bar">
+                            <div class="timer-progress"></div>
+                        </div>
+                        <span class="timer-status">Active</span>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join("");
+
+    updateCountdowns();
+}
+
+setInterval(refreshGracePeriods, 3000);
 </script>
 </body>
 </html>

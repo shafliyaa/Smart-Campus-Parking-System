@@ -17,7 +17,6 @@
         <a href="/" class="active">Dashboard</a>
         <a href="/violations">Violation Management</a>
         <a href="/grace-periods">Grace Period Monitoring</a>
-        <a href="/enforcement" class="active">Manual Vehicle Check</a>
     </div>
 
     <!-- Main Content -->
@@ -27,7 +26,6 @@
             <h1>Hello, Welcome to Jabatan Keselamatan Dashboard!</h1>
             <p>A centralized platform for managing and monitoring campus parking.</p>
         </div>
-
         <div class="cards">
 
             <div class="card">
@@ -41,7 +39,51 @@
             </div>
 
         </div>
+        <!-- Final Warning Notifications -->
+        <div class="card">
+            <h2>Final Parking Warnings</h2>
 
+            {% if final_warnings %}
+                {% for vehicle in final_warnings %}
+                    <div class="warning-box">
+                        <h3>⚠️ FINAL PARKING WARNING</h3>
+
+                        <p><strong>Vehicle:</strong> {{ vehicle[0] }}</p>
+                        <p><strong>Role:</strong> {{ vehicle[1] }}</p>
+                        <p><strong>Zone:</strong> {{ vehicle[2] }}</p>
+
+                        <p>
+                            This vehicle has only 2 minutes remaining
+                            to move!
+                        </p>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p>No final parking warnings at the moment.</p>
+            {% endif %}
+        </div>
+        <!-- Vehicles Requiring Clamping -->
+        <div class="card">
+            <h2>Vehicles Requiring Clamping</h2>
+
+            {% if clamping_vehicles %}
+                {% for vehicle in clamping_vehicles %}
+                    <div class="clamping-box">
+                        <h3>🚨 CLAMPING REQUIRED</h3>
+
+                        <p><strong>Vehicle:</strong> {{ vehicle[0] }}</p>
+                        <p><strong>Role:</strong> {{ vehicle[1] }}</p>
+                        <p><strong>Zone:</strong> {{ vehicle[2] }}</p>
+                        <p><strong>Violation:</strong> {{ vehicle[3] }}</p>
+                        <p><strong>Violation Time:</strong> {{ vehicle[4] }}</p>
+
+                        <p><strong>Action:</strong> Clamp this vehicle.</p>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p>No vehicles currently require clamping.</p>
+            {% endif %}
+        </div>
     </div>
 
 </div>

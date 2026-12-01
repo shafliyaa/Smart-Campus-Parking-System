@@ -122,7 +122,7 @@ def check_grace_period(plate_number):
 
     elapsed_time = datetime.now() - start_time
 
-    if elapsed_time >= timedelta(minutes=8) and grace_periods[plate_number]["final_warning_sent"] == False :
+    if elapsed_time >= timedelta(minutes=8) and not grace_periods[plate_number]["final_warning_sent"] :
         grace_periods[plate_number]["final_warning_sent"] = True
 
         db = connect_db()
@@ -138,8 +138,11 @@ def check_grace_period(plate_number):
         db.commit()
         cursor.close()
         db.close()
-        print(f"WARNING: Unauthorised parking detected! Vehicle {plate_number} has 2 minutes remain to move.")
-        
+        print(
+            f"FINAL WARNING: Vehicle {plate_number} "
+            f"has only 2 minutes remaining to move!"
+        )
+                
 
     if elapsed_time < grace_period :
         return "Active"
@@ -199,17 +202,60 @@ def enforce_grace_parking(plate_number):
     
 
 def check_all_grace_periods():
+
+    db = connect_db()
+    cursor = db.cursor()
+
+    cursor.execute("""
+        SELECT plate_number, start_time, user_role,
+               parking_zone, final_warning_sent
+        FROM grace_periods
+    """)
+
+    records = cursor.fetchall()
+
+    cursor.close()
+    db.close()
+
+    # Sync database records into Python dictionary
+    for row in records:
+
+        plate_number = row[0]
+
+        if plate_number not in grace_periods:
+            print("New grace period detected:", plate_number)
+            grace_periods[plate_number] = {
+                "start_time": row[1],
+                "role": row[2],
+                "zone": row[3],
+                "final_warning_sent": bool(row[4])
+            }
+
+    # Check all active grace periods
     for plate_number in list(grace_periods):
+
         result = check_grace_period(plate_number)
+
         if result == "Expired":
             enforce_grace_parking(plate_number)
-        '''else:
-            print("Vehicle still have time to move the car.")'''
 
-def automatic_grace_monitor():
+'''def automatic_grace_monitor():
     while True:
         check_all_grace_periods()
-        time.sleep(5) #tell python to pause for 5 sec
+        time.sleep(5) #tell python to pause for 5 sec'''
+
+def automatic_grace_monitor():
+
+    while True:
+
+        try:
+            check_all_grace_periods()
+
+        except Exception as e:
+            print("Grace monitor error:", e)
+            print("Retrying in 5 seconds...")
+
+        time.sleep(5)
 
 def load_grace_periods():
     db = connect_db()
