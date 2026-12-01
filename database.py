@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
 def connect_db():
     connection = mysql.connector.connect(
         host=os.getenv("DB_HOST"),
@@ -13,5 +14,10 @@ def connect_db():
         database=os.getenv("DB_NAME"),
         ssl_verify_cert=False
     )
+
+    # Set Malaysia timezone (UTC+8) for this connection
+    cursor = connection.cursor()
+    cursor.execute("SET time_zone = '+08:00'")
+    cursor.close()
 
     return connection
