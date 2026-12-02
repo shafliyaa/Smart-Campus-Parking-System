@@ -284,3 +284,33 @@ tr:hover {
 .clamping-box p {
     margin: 8px 0;
 }
+
+.clamped-btn {
+    background-color: #198754;
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.clamped-btn:hover {
+    background-color: #146c43;
+}
+
+.paid-status {
+    color: #15803d;
+    background: #dcfce7;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+.unpaid-status {
+    color: #b45309;
+    background: #fef3c7;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-weight: bold;
+}
