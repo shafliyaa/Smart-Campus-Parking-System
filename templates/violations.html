@@ -11,11 +11,11 @@
 
     <!-- Sidebar -->
     <div class="sidebar">
-        <h2 style="text-align: start;">SMART CAMPUS PARKING SYSTEM</h2>
+        <h2>SMART CAMPUS PARKING SYSTEM</h2>
 
         <a href="/">Dashboard</a>
-        <a href="/violations" class="active">Violation Management</a>
         <a href="/grace-periods">Grace Period Monitoring</a>
+        <a href="/violations" class="active">Violation Management</a>
         <a href="/clamping">Clamping Management</a>
     </div>
 
@@ -27,94 +27,256 @@
             <p>View and manage parking violations</p>
         </div>
 
-        <div class="card">
+        <div class="summary-cards">
 
-            <h2>Parking Violation Records</h2>
+            <div class="card">
+                <h3>Total Violations</h3>
+                <h1>{{ total_violations }}</h1>
+            </div>
 
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Plate Number</th>
-                        <th>Role</th>
-                        <th>Parking Zone</th>
-                        <th>Violation Type</th>
-                        <th>Date & Time</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
+            <div class="card">
+                <h3>Pending</h3>
+                <h1>{{ pending_count }}</h1>
+            </div>
 
-                <tbody>
-                    {% for violation in violations %}
-                    <tr>
-                        <td>{{ violation.violation_id }}</td>
-                        <td>{{ violation.plate_number }}</td>
-                        <td>{{ violation.user_role }}</td>
-                        <td>{{ violation.parking_zone }}</td>
-                        <td>{{ violation.violation_type }}</td>
-                        <td>{{ violation.violation_time }}</td>
-                       
-        <td>
-            <form action="/update-violation" method="POST">
+            <div class="card">
+                <h3>Clamped</h3>
+                <h1>{{ clamped_count }}</h1>
+            </div>
 
-                <input type="hidden"
-                    name="violation_id"
-                    value="{{ violation.violation_id }}">
-
-                <select name="new_status">
-
-                    <option value="Pending"
-                        {% if violation.violation_status == "Pending" %}selected{% endif %}>
-                        Pending
-                    </option>
-
-                    <option value="Resolved"
-                        {% if violation.violation_status == "Resolved" %}selected{% endif %}>
-                        Resolved
-                    </option>
-
-                    <option value="Dismissed"
-                        {% if violation.violation_status == "Dismissed" %}selected{% endif %}>
-                        Dismissed
-                    </option>
-
-                </select>
-
-                <button type="submit">Update</button>
-
-            </form>
-        </td>
-
-        <td>
-            <form action="/delete-violation" method="POST"
-                onsubmit="return confirm('Are you sure you want to delete this violation?');">
-
-                <input type="hidden"
-                    name="violation_id"
-                    value="{{ violation.violation_id }}">
-
-                <button type="submit" class="delete-btn">
-                    Delete
-                </button>
-
-            </form>
-        </td>
-
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="8">No violation records found.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            <div class="card">
+                <h3>Released</h3>
+                <h1>{{ released_count }}</h1>
+            </div>
 
         </div>
+
+
+        <div class="card">
+            <h2>Search Violation Records</h2>
+
+            <div class="filter-container">
+
+                <input
+                    type="text"
+                    id="searchInput"
+                    placeholder="Search plate number..."
+                    onkeyup="filterViolations()"
+                >
+
+                <select id="statusFilter" onchange="filterViolations()">
+                    <option value="All">All Status</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Clamped">Clamped</option>
+                    <option value="Released">Released</option>
+                </select>
+
+            </div>
+        </div>
+
+<div class="card">
+
+    <h2>Parking Violation Records</h2>
+
+    <table id="violationTable">
+
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Plate Number</th>
+                <th>Role</th>
+                <th>Parking Zone</th>
+                <th>Violation Type</th>
+                <th>Date & Time</th>
+                <th>Fine</th>
+                <th>Demerit</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for violation in violations %}
+
+            <tr>
+                <td>{{ violation.violation_id }}</td>
+
+                <td>{{ violation.plate_number }}</td>
+
+                <td>{{ violation.user_role }}</td>
+
+                <td>{{ violation.parking_zone }}</td>
+
+                <td>{{ violation.violation_type }}</td>
+
+                <td>{{ violation.violation_time }}</td>
+
+                <td>
+                    RM {{ "%.2f"|format(violation.fine_amount or 0) }}
+                </td>
+
+                <td>
+                    {% if violation.user_role == "Student" %}
+                        {{ violation.demerit_points }} points
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
+
+                <td>
+                    {% if violation.payment_status == "Paid" %}
+                        <span class="paid-status">Paid</span>
+                    {% else %}
+                        <span class="unpaid-status">Unpaid</span>
+                    {% endif %}
+                </td>
+
+                <td>{{ violation.violation_status }}</td>
+
+                <td>
+                    <button type="button"
+    onclick="viewDetails(this)"
+    data-id="{{ violation.violation_id }}"
+    data-plate="{{ violation.plate_number }}"
+    data-role="{{ violation.user_role }}"
+    data-zone="{{ violation.parking_zone }}"
+    data-type="{{ violation.violation_type }}"
+    data-time="{{ violation.violation_time }}"
+    data-fine="{{ violation.fine_amount }}"
+    data-payment="{{ violation.payment_status }}"
+    data-points="{{ violation.demerit_points }}"
+    data-clamped="{{ violation.clamped_at or 'Not clamped' }}"
+    data-released="{{ violation.released_at or 'Not released' }}"
+    data-status="{{ violation.violation_status }}">
+    View Details
+</button>
+                </td>
+
+            </tr>
+
+            {% else %}
+
+            <tr>
+                <td colspan="11">No violation records found.</td>
+            </tr>
+
+            {% endfor %}
+            
+
+        </tbody>
+
+    </table>
+
+</div>
+
 
     </div>
 
 </div>
+<div id="detailsModal" class="modal">
+
+    <div class="modal-content">
+
+        <span class="close-btn"
+            onclick="closeDetails()">&times;</span>
+
+        <h2>Violation Details</h2>
+
+        <div id="detailsContent"></div>
+
+    </div>
+
+</div>
+<script>
+
+function filterViolations() {
+
+    const searchInput = document
+        .getElementById("searchInput")
+        .value.toLowerCase();
+
+    const statusFilter = document
+        .getElementById("statusFilter")
+        .value;
+
+    const rows = document.querySelectorAll(
+        "#violationTable tbody tr"
+    );
+
+    rows.forEach(row => {
+
+        // Skip the empty-record message
+        if (row.cells.length < 11) {
+            return;
+        }
+
+        // Plate Number is column 2
+        const plate = row.cells[1].textContent
+            .trim()
+            .toLowerCase();
+
+        // Status is column 10
+        const status = row.cells[9].textContent.trim();
+
+        const matchesPlate = plate.includes(searchInput);
+
+        const matchesStatus =
+            statusFilter === "All" ||
+            status === statusFilter;
+
+        row.style.display =
+            matchesPlate && matchesStatus ? "" : "none";
+    });
+}
+
+function viewDetails(button) {
+
+    const fields = [
+        ["Violation ID", "id"],
+        ["Plate Number", "plate"],
+        ["User Role", "role"],
+        ["Parking Zone", "zone"],
+        ["Violation Type", "type"],
+        ["Violation Time", "time"],
+        ["Fine Amount", "fine"],
+        ["Payment Status", "payment"],
+        ["Demerit Points", "points"],
+        ["Clamped At", "clamped"],
+        ["Released At", "released"],
+        ["Current Status", "status"]
+    ];
+
+    let content = "";
+
+    fields.forEach(([label, key]) => {
+        content += `
+            <p><strong>${label}:</strong>
+            ${escapeHTML(button.dataset[key] || "—")}</p>
+        `;
+    });
+
+    document.getElementById("detailsContent").innerHTML = content;
+
+    document.getElementById("detailsModal").style.display = "block";
+}
+
+function closeDetails() {
+    document.getElementById("detailsModal").style.display = "none";
+}
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+</script>
+
 
 </body>
 </html>

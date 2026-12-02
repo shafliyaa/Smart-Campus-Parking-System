@@ -73,23 +73,79 @@ def enforcement():
     )
 
 
+
 @app.route("/violations")
 def violations():
 
     db = connect_db()
     cursor = db.cursor(dictionary=True)
 
-    cursor.execute("SELECT * FROM parking_violations ORDER BY violation_time DESC")
+    cursor.execute("""
+        SELECT
+            v.violation_id,
+            v.plate_number,
+            v.user_role,
+            v.parking_zone,
+            v.violation_type,
+            v.violation_time,
+            v.violation_status,
+            v.fine_amount,
+            v.clamped_at,
+            v.released_at,
+
+            COALESCE((
+                SELECT SUM(vp.points)
+                FROM violation_penalties vp
+                WHERE vp.violation_id = v.violation_id
+            ), 0) AS demerit_points,
+
+            CASE
+                WHEN EXISTS (
+                    SELECT 1
+                    FROM fine_payments fp
+                    WHERE fp.violation_id = v.violation_id
+                    AND fp.payment_status = 'Paid'
+                )
+                THEN 'Paid'
+                ELSE 'Unpaid'
+            END AS payment_status
+
+        FROM parking_violations v
+        ORDER BY v.violation_time DESC
+    """)
 
     records = cursor.fetchall()
+
+
+    total_violations = len(records)
+
+    pending_count = sum(
+        1 for v in records
+        if v["violation_status"] == "Pending"
+    )
+
+    clamped_count = sum(
+        1 for v in records
+        if v["violation_status"] == "Clamped"
+    )
+
+    released_count = sum(
+        1 for v in records
+        if v["violation_status"] == "Released"
+    )
 
     cursor.close()
     db.close()
 
     return render_template(
         "violations.html",
-        violations=records
+        violations=records,
+        total_violations=total_violations,
+        pending_count=pending_count,
+        clamped_count=clamped_count,
+        released_count=released_count
     )
+
 
 @app.route("/update-violation", methods=["POST"])
 def update_violation():
