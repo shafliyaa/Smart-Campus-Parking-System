@@ -1,0 +1,183 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Clamping Management</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+<div class="container">
+
+    <div class="sidebar">
+        <h2>SMART CAMPUS PARKING SYSTEM</h2>
+
+        <a href="/">Dashboard</a>
+        <a href="/grace-periods">Grace Period Monitoring</a>
+        <a href="/violations">Violation Management</a>
+        <a href="/clamping" class="active">Clamping Management</a>
+    </div>
+
+    <div class="main-content">
+
+        <div class="header">
+            <h1>Clamping Management</h1>
+            <p>Manage vehicles requiring clamping and track completed actions.</p>
+        </div>
+
+        <!-- Pending Clamping -->
+        <div class="card">
+            <h2>Pending Clamping</h2>
+
+            {% if pending_vehicles %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Plate Number</th>
+                        <th>Role</th>
+                        <th>Parking Zone</th>
+                        <th>Violation Time</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for vehicle in pending_vehicles %}
+                    <tr>
+                        <td>{{ vehicle.plate_number }}</td>
+                        <td>{{ vehicle.user_role }}</td>
+                        <td>{{ vehicle.parking_zone }}</td>
+                        <td>{{ vehicle.violation_time }}</td>
+                        <td>Pending</td>
+                        <td>
+                            <form action="{{ url_for('mark_clamped', violation_id=vehicle.violation_id) }}"
+                                  method="POST"
+                                  onsubmit="return confirm('Confirm this vehicle has been clamped?');">
+                                <button type="submit" class="clamped-btn">
+                                    Mark as Clamped
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            {% else %}
+                <p>No vehicles waiting for clamping.</p>
+            {% endif %}
+        </div>
+
+
+
+        <!-- Currently Clamped -->
+        <div class="card">
+            <h2>Currently Clamped</h2>
+
+            {% if clamped_vehicles %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Plate Number</th>
+                        <th>Role</th>
+                        <th>Parking Zone</th>
+                        <th>Fine</th>
+                        <th>Payment Status</th>
+                        <th>Demerit Points</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for vehicle in clamped_vehicles %}
+                    <tr>
+                        <td>{{ vehicle.plate_number }}</td>
+                        <td>{{ vehicle.user_role }}</td>
+                        <td>{{ vehicle.parking_zone }}</td>
+                        <td>RM {{ "%.2f"|format(vehicle.fine_amount) }}</td>
+
+                        <td>
+                            {% if vehicle.payment_status == 'Paid' %}
+                                <span class="paid-status">Paid</span>
+                            {% else %}
+                                <span class="unpaid-status">Unpaid</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if vehicle.user_role == 'Student' %}
+                                {{ vehicle.demerit_points }} points
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if vehicle.payment_status == 'Paid' %}
+                                <form action="{{ url_for('mark_released', violation_id=vehicle.violation_id) }}"
+                                    method="POST"
+                                    onsubmit="return confirm('Has the clamp physically been removed from this vehicle?');">
+
+                                    <button type="submit" class="clamped-btn">
+                                        Mark as Unclamped
+                                    </button>
+
+                                </form>
+                            {% else %}
+                                <span>Awaiting Payment</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            {% else %}
+                <p>No vehicles are currently clamped.</p>
+            {% endif %}
+        </div>
+
+        <!-- Released Vehicles -->
+        <div class="card">
+            <h2>Released Vehicles</h2>
+
+            {% if released_vehicles %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Plate Number</th>
+                        <th>Role</th>
+                        <th>Parking Zone</th>
+                        <th>Fine</th>
+                        <th>Released At</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for vehicle in released_vehicles %}
+                    <tr>
+                        <td>{{ vehicle.plate_number }}</td>
+                        <td>{{ vehicle.user_role }}</td>
+                        <td>{{ vehicle.parking_zone }}</td>
+                        <td>RM {{ "%.2f"|format(vehicle.fine_amount) }}</td>
+                        <td>{{ vehicle.released_at }}</td>
+                        <td>
+                            <span class="paid-status">Released</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            {% else %}
+                <p>No vehicles have been released yet.</p>
+            {% endif %}
+        </div>
+
+
+    </div>
+</div>
+</body>
+</html>

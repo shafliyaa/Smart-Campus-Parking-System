@@ -17,15 +17,15 @@ def jkdashboard():
 
     cursor.execute("SELECT COUNT(*) FROM parking_violations")
     total_violations = cursor.fetchone()[0]
+
     cursor.execute("""
-        SELECT plate_number, user_role, parking_zone,
-            violation_type, violation_time
+        SELECT violation_id, plate_number, user_role, parking_zone,
+        violation_type, violation_time
         FROM parking_violations
         WHERE violation_status = 'Pending'
         AND violation_type = 'Unauthorized parking'
         ORDER BY violation_time DESC
     """)
-
     clamping_vehicles = cursor.fetchall()
 
     cursor.execute("""
@@ -33,7 +33,6 @@ def jkdashboard():
     FROM grace_periods
     WHERE final_warning_sent = TRUE
     """)
-
     final_warnings = cursor.fetchall()
 
     print("Active grace periods:", active_grace_periods)
@@ -74,23 +73,79 @@ def enforcement():
     )
 
 
+
 @app.route("/violations")
 def violations():
 
     db = connect_db()
     cursor = db.cursor(dictionary=True)
 
-    cursor.execute("SELECT * FROM parking_violations ORDER BY violation_time DESC")
+    cursor.execute("""
+        SELECT
+            v.violation_id,
+            v.plate_number,
+            v.user_role,
+            v.parking_zone,
+            v.violation_type,
+            v.violation_time,
+            v.violation_status,
+            v.fine_amount,
+            v.clamped_at,
+            v.released_at,
+
+            COALESCE((
+                SELECT SUM(vp.points)
+                FROM violation_penalties vp
+                WHERE vp.violation_id = v.violation_id
+            ), 0) AS demerit_points,
+
+            CASE
+                WHEN EXISTS (
+                    SELECT 1
+                    FROM fine_payments fp
+                    WHERE fp.violation_id = v.violation_id
+                    AND fp.payment_status = 'Paid'
+                )
+                THEN 'Paid'
+                ELSE 'Unpaid'
+            END AS payment_status
+
+        FROM parking_violations v
+        ORDER BY v.violation_time DESC
+    """)
 
     records = cursor.fetchall()
+
+
+    total_violations = len(records)
+
+    pending_count = sum(
+        1 for v in records
+        if v["violation_status"] == "Pending"
+    )
+
+    clamped_count = sum(
+        1 for v in records
+        if v["violation_status"] == "Clamped"
+    )
+
+    released_count = sum(
+        1 for v in records
+        if v["violation_status"] == "Released"
+    )
 
     cursor.close()
     db.close()
 
     return render_template(
         "violations.html",
-        violations=records
+        violations=records,
+        total_violations=total_violations,
+        pending_count=pending_count,
+        clamped_count=clamped_count,
+        released_count=released_count
     )
+
 
 @app.route("/update-violation", methods=["POST"])
 def update_violation():
@@ -188,6 +243,191 @@ def grace_periods_data():
         })
 
     return {"vehicles": vehicles}
+
+
+@app.route("/mark-clamped/<int:violation_id>", methods=["POST"])
+def mark_clamped(violation_id):
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        # 1. Get the violation details
+        cursor.execute("""
+            SELECT violation_id, user_role, violation_status
+            FROM parking_violations
+            WHERE violation_id = %s
+        """, (violation_id,))
+
+        violation = cursor.fetchone()
+
+        # 2. Check whether the record exists
+        if not violation or violation["violation_status"] != "Pending":
+            db.rollback()
+            return redirect(url_for("clamping_management"))
+
+        # 3. Update the clamping information
+        cursor.execute("""
+            UPDATE parking_violations
+            SET violation_status = 'Clamped',
+                fine_amount = 50.00,
+                clamped_at = NOW()
+            WHERE violation_id = %s
+              AND violation_status = 'Pending'
+        """, (violation_id,))
+
+        # Prevent duplicate clamping actions
+        if cursor.rowcount != 1:
+            db.rollback()
+            return redirect(url_for("clamping_management"))
+
+        # 4. Give 5 demerit points to Students only
+        if violation["user_role"] == "Student":
+
+            cursor.execute("""
+                INSERT INTO violation_penalties
+                (violation_id, penalty_type, points, penalty_status, issued_at)
+                VALUES (%s, 'Demerit Points', 5, 'Issued', NOW())
+            """, (violation_id,))
+
+        # 5. Save everything
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        cursor.close()
+        db.close()
+
+    return redirect(url_for("clamping_management"))
+
+@app.route("/clamping")
+def clamping_management():
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+
+    # Pending clamping
+    cursor.execute("""
+        SELECT *
+        FROM parking_violations
+        WHERE violation_status = 'Pending'
+        AND violation_type = 'Unauthorized parking'
+        ORDER BY violation_time DESC
+    """)
+
+    pending_vehicles = cursor.fetchall()
+
+    # Successfully clamped vehicles
+    cursor.execute("""
+        SELECT
+            v.*,
+
+            CASE
+                WHEN EXISTS (
+                    SELECT 1
+                    FROM fine_payments fp
+                    WHERE fp.violation_id = v.violation_id
+                    AND fp.payment_status = 'Paid'
+                )
+                THEN 'Paid'
+                ELSE 'Unpaid'
+            END AS payment_status,
+
+            COALESCE((
+                SELECT SUM(vp.points)
+                FROM violation_penalties vp
+                WHERE vp.violation_id = v.violation_id
+            ), 0) AS demerit_points
+
+        FROM parking_violations v
+        WHERE v.violation_status = 'Clamped'
+        ORDER BY v.violation_time DESC
+    """)
+
+    clamped_vehicles = cursor.fetchall()
+
+    cursor.execute("""
+        SELECT *
+        FROM parking_violations
+        WHERE violation_status = 'Released'
+        ORDER BY released_at DESC
+    """)
+
+    released_vehicles = cursor.fetchall()
+
+    cursor.close()
+    db.close()
+
+    return render_template(
+        "clamping.html",
+        pending_vehicles=pending_vehicles,
+        clamped_vehicles=clamped_vehicles,
+        released_vehicles=released_vehicles
+    )
+
+
+@app.route("/mark-released/<int:violation_id>", methods=["POST"])
+def mark_released(violation_id):
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        # 1. Check whether the vehicle is currently clamped
+        cursor.execute("""
+            SELECT violation_id
+            FROM parking_violations
+            WHERE violation_id = %s
+            AND violation_status = 'Clamped'
+        """, (violation_id,))
+
+        vehicle = cursor.fetchone()
+
+        if not vehicle:
+            db.rollback()
+            return redirect(url_for("clamping_management"))
+
+        # 2. Check whether the fine has been paid
+        cursor.execute("""
+            SELECT payment_id
+            FROM fine_payments
+            WHERE violation_id = %s
+            AND payment_status = 'Paid'
+            LIMIT 1
+        """, (violation_id,))
+
+        payment = cursor.fetchone()
+
+        if not payment:
+            db.rollback()
+            return redirect(url_for("clamping_management"))
+
+        # 3. Update vehicle status to Released
+        cursor.execute("""
+            UPDATE parking_violations
+            SET violation_status = 'Released',
+                released_at = NOW()
+            WHERE violation_id = %s
+            AND violation_status = 'Clamped'
+        """, (violation_id,))
+
+        if cursor.rowcount != 1:
+            db.rollback()
+            return redirect(url_for("clamping_management"))
+
+        # 4. Save changes
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        cursor.close()
+        db.close()
+
+    return redirect(url_for("clamping_management"))
+
 
 if __name__ == "__main__":
 
