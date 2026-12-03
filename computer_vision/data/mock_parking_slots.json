@@ -1,0 +1,26 @@
+[
+    {
+        "slot_id": "A01",
+        "status": "occupied"
+    },
+    {
+        "slot_id": "A02",
+        "status": "occupied"
+    },
+    {
+        "slot_id": "A03",
+        "status": "available"
+    },
+    {
+        "slot_id": "A04",
+        "status": "available"
+    },
+    {
+        "slot_id": "A05",
+        "status": "occupied"
+    },
+    {
+        "slot_id": "A06",
+        "status": "available"
+    }
+]
