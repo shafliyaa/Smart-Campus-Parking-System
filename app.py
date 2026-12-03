@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from flask import Flask, render_template, request, redirect, url_for
 from main import enforce_parking, load_grace_periods, automatic_grace_monitor
 import threading
@@ -6,6 +8,7 @@ from enforcement.violations import update_violations, delete_violation
 from datetime import datetime, timedelta
 
 app = Flask(__name__)
+
 
 @app.route("/")
 def jkdashboard():
@@ -428,6 +431,31 @@ def mark_released(violation_id):
 
     return redirect(url_for("clamping_management"))
 
+@app.route("/occupancy")
+def occupancy_dashboard():
+
+    report_path = (
+        Path(__file__).resolve().parent
+        / "computer_vision"
+        / "output"
+        / "combined_occupancy_report.json"
+    )
+
+    report = None
+    error_message = None
+
+    try:
+        with open(report_path, "r", encoding="utf-8") as file:
+            report = json.load(file)
+
+    except FileNotFoundError:
+        error_message = "Occupancy report is not available yet."
+
+    return render_template(
+        "occupancy.html",
+        report=report,
+        error_message=error_message
+    )
 
 if __name__ == "__main__":
 
@@ -441,5 +469,7 @@ if __name__ == "__main__":
     monitor_thread.start()
 
     app.run(debug=True, use_reloader=False)
+
+
 
 

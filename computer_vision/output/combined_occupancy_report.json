@@ -1,0 +1,14 @@
+{
+    "total_slots": 6,
+    "occupied_slots": 3,
+    "available_slots": 3,
+    "occupancy_percentage": 50.0,
+    "vehicle_counts": {
+        "car": 2,
+        "motorcycle": 1,
+        "bus": 0,
+        "truck": 0
+    },
+    "total_detected_vehicles": 3,
+    "generated_at": "2026-12-04T02:13:35+08:00"
+}

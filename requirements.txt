@@ -1,3 +1,7 @@
 mysql-connector-python
 python-dotenv
 flask
+opencv-python
+numpy
+easyocr
+ultralytics

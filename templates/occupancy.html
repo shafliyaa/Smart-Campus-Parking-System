@@ -1,0 +1,90 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parking Occupancy Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        h1 {
+            color: #1a237e;
+        }
+
+        .stat {
+            background: #f4f6f9;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+        }
+
+        .value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #1a237e;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Smart Campus Parking Occupancy</h1>
+
+        {% if error_message %}
+            <p>{{ error_message }}</p>
+
+        {% elif report %}
+            <div class="stat">
+                Total Parking Slots
+                <div class="value">{{ report.total_slots }}</div>
+            </div>
+
+            <div class="stat">
+                Occupied Slots
+                <div class="value">{{ report.occupied_slots }}</div>
+            </div>
+
+            <div class="stat">
+                Available Slots
+                <div class="value">{{ report.available_slots }}</div>
+            </div>
+
+            <div class="stat">
+                Occupancy Rate
+                <div class="value">{{ report.occupancy_percentage }}%</div>
+            </div>
+
+            <h2>Anonymous Vehicle Counts</h2>
+
+            {% for category, count in report.vehicle_counts.items() %}
+                <div class="stat">
+                    {{ category | title }}
+                    <div class="value">{{ count }}</div>
+                </div>
+            {% endfor %}
+
+            <p>
+                Last Updated: {{ report.generated_at }}
+            </p>
+
+        {% else %}
+            <p>No occupancy data available.</p>
+        {% endif %}
+    </div>
+</body>
+</html>
