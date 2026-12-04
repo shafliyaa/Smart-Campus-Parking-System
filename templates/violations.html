@@ -6,7 +6,6 @@
 </head>
 
 <body>
-
 <div class="container">
 
     <!-- Sidebar -->
@@ -189,94 +188,91 @@
     </div>
 
 </div>
-<script>
+        <script>
+        function filterViolations() {
 
-function filterViolations() {
+            const searchInput = document
+                .getElementById("searchInput")
+                .value.toLowerCase();
 
-    const searchInput = document
-        .getElementById("searchInput")
-        .value.toLowerCase();
+            const statusFilter = document
+                .getElementById("statusFilter")
+                .value;
 
-    const statusFilter = document
-        .getElementById("statusFilter")
-        .value;
+            const rows = document.querySelectorAll(
+                "#violationTable tbody tr"
+            );
 
-    const rows = document.querySelectorAll(
-        "#violationTable tbody tr"
-    );
+            rows.forEach(row => {
 
-    rows.forEach(row => {
+                // Skip the empty-record message
+                if (row.cells.length < 11) {
+                    return;
+                }
 
-        // Skip the empty-record message
-        if (row.cells.length < 11) {
-            return;
+                // Plate Number is column 2
+                const plate = row.cells[1].textContent
+                    .trim()
+                    .toLowerCase();
+
+                // Status is column 10
+                const status = row.cells[9].textContent.trim();
+
+                const matchesPlate = plate.includes(searchInput);
+
+                const matchesStatus =
+                    statusFilter === "All" ||
+                    status === statusFilter;
+
+                row.style.display =
+                    matchesPlate && matchesStatus ? "" : "none";
+            });
         }
 
-        // Plate Number is column 2
-        const plate = row.cells[1].textContent
-            .trim()
-            .toLowerCase();
+        function viewDetails(button) {
 
-        // Status is column 10
-        const status = row.cells[9].textContent.trim();
+            const fields = [
+                ["Violation ID", "id"],
+                ["Plate Number", "plate"],
+                ["User Role", "role"],
+                ["Parking Zone", "zone"],
+                ["Violation Type", "type"],
+                ["Violation Time", "time"],
+                ["Fine Amount", "fine"],
+                ["Payment Status", "payment"],
+                ["Demerit Points", "points"],
+                ["Clamped At", "clamped"],
+                ["Released At", "released"],
+                ["Current Status", "status"]
+            ];
 
-        const matchesPlate = plate.includes(searchInput);
+            let content = "";
 
-        const matchesStatus =
-            statusFilter === "All" ||
-            status === statusFilter;
+            fields.forEach(([label, key]) => {
+                content += `
+                    <p><strong>${label}:</strong>
+                    ${escapeHTML(button.dataset[key] || "—")}</p>
+                `;
+            });
 
-        row.style.display =
-            matchesPlate && matchesStatus ? "" : "none";
-    });
-}
+            document.getElementById("detailsContent").innerHTML = content;
 
-function viewDetails(button) {
+            document.getElementById("detailsModal").style.display = "block";
+        }
 
-    const fields = [
-        ["Violation ID", "id"],
-        ["Plate Number", "plate"],
-        ["User Role", "role"],
-        ["Parking Zone", "zone"],
-        ["Violation Type", "type"],
-        ["Violation Time", "time"],
-        ["Fine Amount", "fine"],
-        ["Payment Status", "payment"],
-        ["Demerit Points", "points"],
-        ["Clamped At", "clamped"],
-        ["Released At", "released"],
-        ["Current Status", "status"]
-    ];
+        function closeDetails() {
+            document.getElementById("detailsModal").style.display = "none";
+        }
 
-    let content = "";
-
-    fields.forEach(([label, key]) => {
-        content += `
-            <p><strong>${label}:</strong>
-            ${escapeHTML(button.dataset[key] || "—")}</p>
-        `;
-    });
-
-    document.getElementById("detailsContent").innerHTML = content;
-
-    document.getElementById("detailsModal").style.display = "block";
-}
-
-function closeDetails() {
-    document.getElementById("detailsModal").style.display = "none";
-}
-
-function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-    })[char]);
-}
-</script>
-
-
-</body>
+        function escapeHTML(value) {
+            return String(value).replace(/[&<>"']/g, char => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            })[char]);
+        }
+        </script>
+    </body>
 </html>
