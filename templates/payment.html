@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parking Fine Payment</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h1>Parking Fine Payment</h1>
+        <p>Complete your outstanding parking fine payment.</p>
+    </div>
+
+    <div class="payment-card">
+
+        <h2>Outstanding Fine</h2>
+
+        {% if violation %}
+
+            <p><strong>Vehicle Plate:</strong> {{ violation.plate_number }}</p>
+            <p><strong>Violation:</strong> {{ violation.violation_type }}</p>
+            <p><strong>Parking Zone:</strong> {{ violation.parking_zone }}</p>
+
+            <hr>
+
+            <h2>Payment Summary</h2>
+
+            <p><strong>Total Amount:</strong>
+                RM {{ "%.2f"|format(violation.fine_amount) }}
+            </p>
+
+            <form action="{{ url_for('create_payment') }}" method="POST">
+
+                <input type="hidden" name="violation_id"
+                       value="{{ violation.violation_id }}">
+
+                <h3>Select Payment Method</h3>
+
+                <label>
+                    <input type="radio" name="payment_method"
+                           value="Online Banking" required>
+                    Online Banking (FPX)
+                </label>
+
+                <label>
+                    <input type="radio" name="payment_method"
+                           value="Card">
+                    Debit / Credit Card
+                </label>
+
+                <button type="submit">Pay Now</button>
+
+            </form>
+
+        {% else %}
+
+            <p>No outstanding parking fine found.</p>
+
+        {% endif %}
+
+        <p><small>
+            Simulated payment gateway for academic demonstration.
+        </small></p>
+
+    </div>
+
+</div>
+
+</body>
+</html>

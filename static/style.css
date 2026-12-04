@@ -442,3 +442,93 @@ tr:hover {
 #violationTable button:hover {
     background-color: #1d4ed8;
 }
+
+
+/* STUDENT PAYMENT PAGE */
+
+.payment-card {
+    max-width: 650px;
+    margin: 30px auto;
+    padding: 30px;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+}
+
+.payment-card h2 {
+    color: #1e293b;
+    margin-bottom: 20px;
+}
+
+.payment-card h3 {
+    margin-top: 25px;
+    margin-bottom: 15px;
+    color: #334155;
+}
+
+.payment-card p {
+    margin: 14px 0;
+    color: #475569;
+}
+
+.payment-card label {
+    display: block;
+    margin-bottom: 12px;
+    color: #334155;
+    font-weight: 500;
+}
+
+.payment-card input[type="text"] {
+    width: 100%;
+    padding: 12px;
+    margin: 10px 0 18px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    box-sizing: border-box;
+}
+
+.payment-card input[type="radio"] {
+    margin-right: 8px;
+}
+
+.payment-card button {
+    width: 100%;
+    padding: 13px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 12px;
+}
+
+.payment-card button:hover {
+    background: #1d4ed8;
+}
+
+.payment-card hr {
+    border: none;
+    border-top: 1px solid #e2e8f0;
+    margin: 25px 0;
+}
+
+.payment-card a {
+    display: inline-block;
+    margin-top: 15px;
+    color: #2563eb;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.payment-card a:hover {
+    text-decoration: underline;
+}
+
+.payment-card small {
+    display: block;
+    margin-top: 20px;
+    color: #64748b;
+    text-align: center;
+}

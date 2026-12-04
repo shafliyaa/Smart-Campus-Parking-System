@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Successful</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="payment-card">
+
+        <h1>✓ Payment Successful!</h1>
+        <p>Your parking fine has been paid successfully.</p>
+
+        <hr>
+
+        <h2>Payment Receipt</h2>
+
+        <p><strong>Vehicle Plate:</strong> {{ plate_number }}</p>
+        <p><strong>Amount Paid:</strong> RM {{ "%.2f"|format(amount) }}</p>
+        <p><strong>Payment Method:</strong> {{ payment_method }}</p>
+        <p><strong>Transaction Reference:</strong> {{ transaction_reference }}</p>
+        <p><strong>Payment Status:</strong> Paid</p>
+
+        <hr>
+
+        <p>You may now check your Student Dashboard for the updated payment status.</p>
+
+        <a href="{{ url_for('student_payment') }}">Back to Payment Page</a>
+
+    </div>
+
+</div>
+
+</body>
+</html>

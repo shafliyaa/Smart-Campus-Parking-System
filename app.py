@@ -6,9 +6,9 @@ import threading
 from database import connect_db
 from enforcement.violations import update_violations, delete_violation
 from datetime import datetime, timedelta
+import secrets
 
 app = Flask(__name__)
-
 
 @app.route("/")
 def jkdashboard():
@@ -485,6 +485,114 @@ def occupancy_dashboard():
         history=history,
         error_message=error_message
     )
+
+@app.route("/payment", methods=["GET", "POST"])
+def payment():
+
+    violation = None
+
+    if request.method == "POST":
+        plate_number = request.form.get("plate_number", "").strip().upper()
+
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT v.*
+            FROM parking_violations v
+            WHERE UPPER(v.plate_number) = %s
+              AND v.violation_status = 'Clamped'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM fine_payments fp
+                  WHERE fp.violation_id = v.violation_id
+                    AND fp.payment_status = 'Paid'
+              )
+            ORDER BY v.violation_time DESC
+            LIMIT 1
+        """, (plate_number,))
+
+        violation = cursor.fetchone()
+
+        cursor.close()
+        db.close()
+
+    return render_template(
+        "payment.html",
+        violation=violation
+    )
+
+@app.route("/create-payment", methods=["POST"])
+def create_payment():
+
+    violation_id = request.form.get("violation_id")
+    payment_method = request.form.get("payment_method")
+
+    if payment_method not in ["Online Banking", "Card"]:
+        return "Invalid payment method", 400
+
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        # Check whether the vehicle is still clamped
+        cursor.execute("""
+        SELECT violation_id, plate_number, fine_amount, violation_status
+        FROM parking_violations
+        WHERE violation_id = %s
+        FOR UPDATE
+        """, (violation_id,))
+
+        violation = cursor.fetchone()
+
+        if not violation or violation["violation_status"] != "Clamped":
+            db.rollback()
+            return "This fine is not eligible for payment.", 400
+
+        # Prevent duplicate payments
+        cursor.execute("""
+            SELECT payment_id
+            FROM fine_payments
+            WHERE violation_id = %s
+              AND payment_status = 'Paid'
+        """, (violation_id,))
+
+        if cursor.fetchone():
+            db.rollback()
+            return "This fine has already been paid.", 400
+
+        transaction_reference = "SCPS-" + secrets.token_hex(6).upper()
+
+        # Simulate successful payment
+        cursor.execute("""
+            INSERT INTO fine_payments
+            (violation_id, payment_method, payment_amount,
+             payment_status, transaction_reference)
+            VALUES (%s, %s, %s, 'Paid', %s)
+        """, (
+            violation_id,
+            payment_method,
+            violation["fine_amount"],
+            transaction_reference
+        ))
+
+        db.commit()
+
+        return render_template(
+            "payment_success.html",
+            plate_number=violation_id,
+            amount=violation["fine_amount"],
+            payment_method=payment_method,
+            transaction_reference=transaction_reference
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        cursor.close()
+        db.close()
 
 
 if __name__ == "__main__":
