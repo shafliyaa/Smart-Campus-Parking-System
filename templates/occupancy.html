@@ -82,6 +82,41 @@
                 Last Updated: {{ report.generated_at }}
             </p>
 
+            <hr>
+
+            <h2>Occupancy History</h2>
+
+            {% if history %}
+                <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
+                    <thead>
+                        <tr style="background: #1a237e; color: white;">
+                            <th style="padding: 12px;">Report ID</th>
+                            <th style="padding: 12px;">Total Slots</th>
+                            <th style="padding: 12px;">Occupied</th>
+                            <th style="padding: 12px;">Available</th>
+                            <th style="padding: 12px;">Occupancy Rate</th>
+                            <th style="padding: 12px;">Generated At</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for item in history %}
+                            <tr style="text-align: center; border-bottom: 1px solid #ddd;">
+                                <td style="padding: 10px;">{{ item.report_id }}</td>
+                                <td style="padding: 10px;">{{ item.total_slots }}</td>
+                                <td style="padding: 10px;">{{ item.occupied_slots }}</td>
+                                <td style="padding: 10px;">{{ item.available_slots }}</td>
+                                <td style="padding: 10px;">{{ item.occupancy_percentage }}%</td>
+                                <td style="padding: 10px;">{{ item.generated_at }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p>No occupancy history available.</p>
+            {% endif %}
+
+
         {% else %}
             <p>No occupancy data available.</p>
         {% endif %}
