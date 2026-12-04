@@ -431,31 +431,61 @@ def mark_released(violation_id):
 
     return redirect(url_for("clamping_management"))
 
+
+
 @app.route("/occupancy")
 def occupancy_dashboard():
 
-    report_path = (
-        Path(__file__).resolve().parent
-        / "computer_vision"
-        / "output"
-        / "combined_occupancy_report.json"
-    )
+    db = None
+    cursor = None
 
     report = None
+    history = []
     error_message = None
 
     try:
-        with open(report_path, "r", encoding="utf-8") as file:
-            report = json.load(file)
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
 
-    except FileNotFoundError:
-        error_message = "Occupancy report is not available yet."
+        cursor.execute("""
+            SELECT *
+            FROM parking_occupancy
+            ORDER BY generated_at DESC, report_id DESC
+        """)
+
+        history = cursor.fetchall()
+
+        if history:
+            report = history[0]
+
+            report["vehicle_counts"] = {
+                "car": report["car_count"],
+                "motorcycle": report["motorcycle_count"],
+                "bus": report["bus_count"],
+                "truck": report["truck_count"]
+            }
+
+        else:
+            error_message = "No occupancy reports available yet."
+
+    except Exception as error:
+        error_message = "Unable to retrieve occupancy data."
+        app.logger.error("Occupancy dashboard error: %s", error)
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if db is not None:
+            db.close()
 
     return render_template(
         "occupancy.html",
         report=report,
+        history=history,
         error_message=error_message
     )
+
 
 if __name__ == "__main__":
 

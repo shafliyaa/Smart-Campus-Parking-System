@@ -1,7 +1,9 @@
 
 from computer_vision.parking_occupancy import calculate_occupancy
 from computer_vision.report_writer import save_report
-
+from computer_vision.occupancy_database import (
+    save_occupancy_to_database
+)
 
 def generate_occupancy_report(parking_slots, vision_result):
     """
@@ -37,9 +39,11 @@ def generate_occupancy_report(parking_slots, vision_result):
     return report
 
 
+
 def save_occupancy_report(parking_slots, vision_result, output_path):
     """
-    Generate and save the combined occupancy report.
+    Generate, save locally, and store the combined
+    occupancy report in MySQL.
     """
 
     report = generate_occupancy_report(
@@ -47,4 +51,14 @@ def save_occupancy_report(parking_slots, vision_result, output_path):
         vision_result
     )
 
-    return save_report(report, output_path)
+    # Step 1: Save report as JSON
+    saved_path = save_report(report, output_path)
+
+    # Step 2: Save the same report to MySQL
+    report_id = save_occupancy_to_database(report)
+
+    print("JSON report saved to:", saved_path)
+    print("MySQL report ID:", report_id)
+
+    return saved_path
+
