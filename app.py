@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, render_template, request, redirect, url_for, jsonify
 from main import enforce_parking, load_grace_periods, automatic_grace_monitor
 import threading
 from database import connect_db
@@ -485,6 +485,184 @@ def occupancy_dashboard():
         history=history,
         error_message=error_message
     )
+
+
+@app.route("/api/synthetic-ocr", methods=["POST"])
+def receive_synthetic_ocr():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "status": "ERROR",
+            "message": "Invalid JSON data."
+        }), 400
+
+    required_fields = [
+        "demonstration_text",
+        "confidence",
+        "status",
+        "source"
+    ]
+
+    for field in required_fields:
+        if field not in data:
+            return jsonify({
+                "status": "ERROR",
+                "message": f"Missing field: {field}"
+            }), 400
+
+    if data["source"] != "SYNTHETIC":
+        return jsonify({
+            "status": "ERROR",
+            "message": "Only synthetic demonstration data is accepted."
+        }), 400
+
+    if data["status"] != "SUCCESS":
+        return jsonify({
+            "status": "ERROR",
+            "message": "Invalid demonstration status."
+        }), 400
+
+    # Validate demonstration text
+    demonstration_text = data["demonstration_text"]
+
+    if (
+        not isinstance(demonstration_text, str)
+        or not demonstration_text.strip()
+    ):
+        return jsonify({
+            "status": "ERROR",
+            "message": "Demonstration text must be a non-empty string."
+        }), 400
+
+    if len(demonstration_text) > 100:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Demonstration text must not exceed 100 characters."
+        }), 400
+
+    # Validate confidence
+    confidence = data["confidence"]
+
+    if (
+        not isinstance(confidence, (int, float))
+        or isinstance(confidence, bool)
+        or not 0 <= confidence <= 1
+    ):
+        return jsonify({
+            "status": "ERROR",
+            "message": "Invalid confidence value."
+        }), 400
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor()
+
+        cursor.execute("""
+            INSERT INTO synthetic_ocr_demo (
+                demonstration_text,
+                confidence,
+                status,
+                source
+            )
+            VALUES (%s, %s, %s, %s)
+        """, (
+            demonstration_text.strip(),
+            confidence,
+            data["status"],
+            data["source"]
+        ))
+
+        db.commit()
+
+        demo_id = cursor.lastrowid
+
+        return jsonify({
+            "status": "SUCCESS",
+            "message": "Synthetic OCR result saved to MySQL.",
+            "demo_id": demo_id,
+            "received_data": data
+        }), 200
+
+    except Exception:
+        if db is not None:
+            db.rollback()
+
+        app.logger.exception("Synthetic OCR database error.")
+
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to save OCR demonstration result."
+        }), 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if db is not None:
+            db.close()
+
+
+
+@app.route("/api/synthetic-ocr", methods=["GET"])
+def get_synthetic_ocr_records():
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                demo_id,
+                demonstration_text,
+                confidence,
+                status,
+                source,
+                created_at
+            FROM synthetic_ocr_demo
+            ORDER BY demo_id DESC
+        """)
+
+        records = cursor.fetchall()
+
+        # Convert database values into JSON-compatible values
+        for record in records:
+            if record["confidence"] is not None:
+                record["confidence"] = float(record["confidence"])
+
+            if record["created_at"] is not None:
+                record["created_at"] = record["created_at"].isoformat()
+
+        return jsonify({
+            "status": "SUCCESS",
+            "total_records": len(records),
+            "records": records
+        }), 200
+
+    except Exception:
+        app.logger.exception(
+            "Unable to retrieve synthetic OCR records."
+        )
+
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to retrieve OCR demonstration records."
+        }), 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if db is not None:
+            db.close()
+
 
 
 if __name__ == "__main__":
