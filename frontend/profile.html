@@ -1,0 +1,136 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCPS - My Profile</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dashboard-body profile-page">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="sidebar-logo">
+            <span>🚗</span>
+            <h2>SCPS</h2>
+        </div>
+
+        <p class="menu-heading">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-link">
+            🏠 Dashboard
+        </a>
+
+        <a href="parking-map.html" class="menu-link">
+            🅿️ Parking Map
+        </a>
+
+        <a href="notifications.html" class="menu-link">
+            🔔 Notifications
+        </a>
+
+        <a href="profile.html" class="menu-link active">
+            👤 My Profile
+        </a>
+
+        <div class="sidebar-bottom">
+            <a href="login.html" class="menu-link logout-link">
+                ↪ Logout
+            </a>
+        </div>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard-content">
+
+        <header class="dashboard-topbar">
+            <h2>My Profile</h2>
+        </header>
+
+        <section class="dashboard-welcome">
+            <h1>My Profile</h1>
+            <p>View your personal, vehicle and payment information.</p>
+        </section>
+
+        <!-- PERSONAL INFORMATION -->
+        <section class="dashboard-section">
+            <h2>Personal Information</h2>
+
+            <div class="profile-card">
+                <p><strong>Full Name:</strong> <span id="profileName">-</span></p>
+                <p><strong>Email:</strong> <span id="profileEmail">-</span></p>
+                <p><strong>User Role:</strong> <span id="profileRole">-</span></p>
+            </div>
+        </section>
+
+        <!-- STUDENT INFORMATION -->
+        <section class="dashboard-section" id="studentProfileSection">
+            <h2>Student Information</h2>
+
+            <div class="profile-card">
+                <p>
+                    <strong>Matriculation Number:</strong>
+                    <span id="profileMatric">-</span>
+                </p>
+
+                <p>
+                    <strong>School / Faculty:</strong>
+                    <span id="profileFaculty">-</span>
+                </p>
+            </div>
+        </section>
+
+        <!-- VEHICLE INFORMATION -->
+        <section class="dashboard-section">
+            <h2>Vehicle Information</h2>
+
+            <div class="profile-card">
+                <p>
+                    <strong>Vehicle Plate Number:</strong>
+                    <span id="profilePlate">-</span>
+                </p>
+            </div>
+        </section>
+
+        <!-- PAYMENT SUMMARY -->
+        <section class="dashboard-section">
+            <h2>Payment Summary</h2>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Total Paid</h3>
+                    <p id="totalPaid">RM 0.00</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Outstanding Fees</h3>
+                    <p id="outstandingFees">RM 0.00</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- PAYMENT HISTORY -->
+        <section class="dashboard-section">
+            <h2>Payment Fee History</h2>
+
+            <div class="profile-card">
+                <p>No payment records available yet.</p>
+            </div>
+        </section>
+
+        <footer class="dashboard-footer">
+            <p>Smart Campus Parking System (SCPS)</p>
+        </footer>
+
+    </main>
+
+    <script src="js/user.js"></script>
+
+</body>
+</html>
