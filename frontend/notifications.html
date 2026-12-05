@@ -1,0 +1,217 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SCPS - Notifications</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dashboard-body notifications-page">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="sidebar-logo">
+            <span>🚗</span>
+            <h2>SCPS</h2>
+        </div>
+
+        <p class="menu-heading">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-link">
+            🏠 Dashboard
+        </a>
+
+        <a href="parking-map.html" class="menu-link">
+            🅿️ Parking Map
+        </a>
+
+        <a href="notifications.html" class="menu-link active">
+            🔔 Notifications
+        </a>
+
+        <a href="profile.html" class="menu-link">
+            👤 My Profile
+        </a>
+
+        <div class="sidebar-bottom">
+            <a href="login.html" class="menu-link logout-link">
+                ↪ Logout
+            </a>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard-content">
+
+        <!-- HEADER -->
+        <header class="dashboard-topbar">
+
+            <div>
+                <h2>Notifications</h2>
+                <p>Parking violation alerts and reminders</p>
+            </div>
+
+            <div class="user-info">
+                <div class="user-avatar">S</div>
+
+                <div>
+                    <strong>Student User</strong>
+                    <p>Student</p>
+                </div>
+            </div>
+
+        </header>
+
+
+        <!-- PAGE INTRODUCTION -->
+        <section class="dashboard-welcome">
+
+            <div>
+                <h1>Parking Notifications 🔔</h1>
+
+                <p>
+                    Stay informed about unauthorised parking
+                    in Staff Parking areas.
+                </p>
+            </div>
+
+            <div class="welcome-icon">
+                🔔
+            </div>
+
+        </section>
+
+
+        <!-- NOTIFICATION INFORMATION -->
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+                <h2>Parking Violation Alerts</h2>
+                <span class="sample-label">Sample Notifications</span>
+            </div>
+
+            <div class="violation-notifications-list">
+
+                <!-- NOTIFICATION 1 -->
+                <div class="violation-notification-card warning-card">
+
+                    <div class="violation-notification-icon">
+                        ⚠️
+                    </div>
+
+                    <div class="violation-notification-content">
+
+                        <div class="violation-notification-heading">
+                            <h3>Unauthorised Parking – Staff Zone</h3>
+                            <span class="notification-status warning-status">
+                                Initial Alert
+                            </span>
+                        </div>
+
+                        <p>
+                            Your vehicle has been detected in a Staff
+                            Parking space. Please move your vehicle
+                            within the permitted 10-minute grace period.
+                        </p>
+
+                        <small>
+                            Trigger: Student vehicle detected in Staff Parking
+                        </small>
+
+                    </div>
+
+                </div>
+
+
+                <!-- NOTIFICATION 2 -->
+                <div class="violation-notification-card reminder-card">
+
+                    <div class="violation-notification-icon">
+                        ⏰
+                    </div>
+
+                    <div class="violation-notification-content">
+
+                        <div class="violation-notification-heading">
+                            <h3>Parking Warning – 2 Minutes Remaining</h3>
+                            <span class="notification-status reminder-status">
+                                Reminder
+                            </span>
+                        </div>
+
+                        <p>
+                            Your 10-minute grace period is almost over.
+                            Please move your vehicle immediately to
+                            avoid enforcement action.
+                        </p>
+
+                        <small>
+                            Trigger: 8 minutes have passed
+                        </small>
+
+                    </div>
+
+                </div>
+
+
+                <!-- NOTIFICATION 3 -->
+                <div class="violation-notification-card danger-card">
+
+                    <div class="violation-notification-icon">
+                        🚨
+                    </div>
+
+                    <div class="violation-notification-content">
+
+                        <div class="violation-notification-heading">
+                            <h3>Parking Violation – Action Required</h3>
+                            <span class="notification-status danger-status">
+                                Grace Period Expired
+                            </span>
+                        </div>
+
+                        <p>
+                            Your 10-minute grace period has expired.
+                            The Jawatankuasa Kerja may take enforcement
+                            action, including clamping your vehicle or
+                            requiring payment of the applicable fine.
+                        </p>
+
+                        <small>
+                            Trigger: 10 minutes have passed and the
+                            vehicle remains in Staff Parking
+                        </small>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- SAMPLE DATA NOTE -->
+        <p class="map-data-note">
+            ⚠️ Sample notifications · Automatic alerts will be
+            connected to the parking detection system later.
+        </p>
+
+
+        <!-- FOOTER -->
+        <footer class="dashboard-footer">
+            Smart Campus Parking System (SCPS) © 2026
+        </footer>
+
+    </main>
+
+</body>
+</html>

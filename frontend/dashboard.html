@@ -1,0 +1,251 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SCPS - Dashboard</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dashboard-body">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="sidebar-logo">
+            <span>🚗</span>
+            <h2>SCPS</h2>
+        </div>
+
+        <p class="menu-heading">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-link active">
+            🏠 Dashboard
+        </a>
+
+        <a href="parking-map.html" class="menu-link">
+            🅿️ Parking Map
+        </a>
+
+        <a href="notifications.html" class="menu-link">
+            🔔 Notifications
+        </a>
+
+        <a href="profile.html" class="menu-link">
+            👤 My Profile
+        </a>
+
+        <div class="sidebar-bottom">
+            <a href="login.html" class="menu-link logout-link">
+                ↪ Logout
+            </a>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard-content">
+
+        <!-- HEADER -->
+        <header class="dashboard-topbar">
+
+            <div>
+                <h2>Dashboard</h2>
+                <p>Smart Campus Parking Management</p>
+            </div>
+
+            <div class="user-info">
+                <div class="user-avatar">A</div>
+
+                <div>
+                    <strong id="userName">Ahmad Ali</strong>
+                    <p id="userRole">Student</p>
+                </div>
+            </div>
+
+        </header>
+
+
+        <!-- WELCOME -->
+        <section class="dashboard-welcome">
+
+            <div>
+                <h1>Welcome back, <span id="welcomeName">Ahmad</span>!</h1>
+
+                <p>
+                    Find available parking spaces around your campus.
+                </p>
+
+                <p id="facultyName" class="faculty-text">
+                    School of Computer Sciences
+                </p>
+            </div>
+
+            <div class="welcome-icon">
+                🚗
+            </div>
+
+        </section>
+
+
+        <!-- PARKING STATISTICS -->
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+                <h2>Parking Overview</h2>
+                <span class="sample-label">Sample Data</span>
+            </div>
+
+            <div class="stats-grid">
+
+                <div class="stat-card total-stat">
+                    <div class="stat-icon">🅿️</div>
+                    <h3>Total Spaces</h3>
+                    <p id="totalSpaces">10</p>
+                    <span>Across all zones</span>
+                </div>
+
+                <div class="stat-card available-stat">
+                    <div class="stat-icon">🟢</div>
+                    <h3>Available Spaces</h3>
+                    <p id="availableSpaces">6</p>
+                    <span>Ready for parking</span>
+                </div>
+
+                <div class="stat-card occupied-stat">
+                    <div class="stat-icon">🔴</div>
+                    <h3>Occupied Spaces</h3>
+                    <p id="occupiedSpaces">4</p>
+                    <span>Currently occupied</span>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- PARKING ZONES -->
+        
+<!-- PARKING ZONES -->
+<section class="dashboard-section">
+
+    <h2>Parking Zones</h2>
+
+    <div class="zones-grid">
+
+        <!-- STUDENT PARKING -->
+        <div class="zone-card">
+
+            <div class="zone-header">
+                <span>🎓</span>
+                <span class="zone-tag student-tag">Student</span>
+            </div>
+
+            <h3>Student Parking</h3>
+
+            <p>Total spaces: <strong id="studentTotal">6</strong></p>
+
+            <p>
+                Available spaces:
+                <strong id="studentAvailable">4</strong>
+            </p>
+
+            <p>
+                Occupied spaces:
+                <strong id="studentOccupied">2</strong>
+            </p>
+
+            <div class="progress-bar">
+                <div id="studentProgress"
+                     class="progress-fill student-progress">
+                </div>
+            </div>
+
+            <a href="parking-map.html">
+                View Parking Map →
+            </a>
+
+        </div>
+
+        <!-- STAFF PARKING -->
+        <div class="zone-card">
+
+            <div class="zone-header">
+                <span>🏢</span>
+                <span class="zone-tag staff-tag">Staff Only</span>
+            </div>
+
+            <h3>Staff Parking</h3>
+
+            <p>Total spaces: <strong id="staffTotal">4</strong></p>
+
+            <p>
+                Available spaces:
+                <strong id="staffAvailable">2</strong>
+            </p>
+
+            <p>
+                Occupied spaces:
+                <strong id="staffOccupied">2</strong>
+            </p>
+
+            <div class="progress-bar">
+                <div id="staffProgress"
+                     class="progress-fill staff-progress">
+                </div>
+            </div>
+
+            <a href="parking-map.html">
+                View Parking Map →
+            </a>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- PARKING INSIGHTS -->
+<section class="dashboard-section">
+
+    <h2>Parking Insights</h2>
+
+    <div class="zones-grid">
+
+        <div class="zone-card">
+            <h3>🟢 More Available Parking</h3>
+            <p id="availabilityInsight">
+                Student Parking has more available spaces.
+            </p>
+        </div>
+
+        <div class="zone-card">
+            <h3>🅿️ Greater Parking Capacity</h3>
+            <p id="capacityInsight">
+                Student Parking has more total spaces.
+            </p>
+        </div>
+
+    </div>
+
+</section>
+
+        
+
+        <footer class="dashboard-footer">
+            Smart Campus Parking System © 2026
+        </footer>
+
+    </main>
+
+
+    <script src="js/dashboard.js"></script>
+
+</body>
+</html>

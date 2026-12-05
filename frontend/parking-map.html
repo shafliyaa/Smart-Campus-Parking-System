@@ -1,0 +1,216 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SCPS - Parking Map</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dashboard-body parking-map-page">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="sidebar-logo">
+            <span>🚗</span>
+            <h2>SCPS</h2>
+        </div>
+
+        <p class="menu-heading">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-link">
+            🏠 Dashboard
+        </a>
+
+        <a href="parking-map.html" class="menu-link active">
+            🅿️ Parking Map
+        </a>
+
+        <a href="notifications.html" class="menu-link">
+            🔔 Notifications
+        </a>
+
+        <a href="profile.html" class="menu-link">
+            👤 My Profile
+        </a>
+
+        <div class="sidebar-bottom">
+            <a href="login.html" class="menu-link logout-link">
+                ↪ Logout
+            </a>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard-content">
+
+        <!-- HEADER -->
+        <header class="dashboard-topbar">
+
+            <div>
+                <h2>Parking Map</h2>
+                <p>View campus parking availability</p>
+            </div>
+
+            <div class="user-info">
+                <div class="user-avatar">S</div>
+
+                <div>
+                    <strong>Student User</strong>
+                    <p>Student</p>
+                </div>
+            </div>
+
+        </header>
+
+
+        <!-- PAGE INTRODUCTION -->
+        <section class="map-welcome">
+
+            <h2>Campus Parking Overview 🅿️</h2>
+
+            <p>
+                Find available parking spaces in Student and Staff zones.
+            </p>
+
+        </section>
+
+
+        <!-- SUMMARY -->
+        <section class="map-summary">
+
+            <div class="map-summary-card">
+                <span>🅿️</span>
+                <p>Total Spaces</p>
+                <h2 id="mapTotal">10</h2>
+            </div>
+
+            <div class="map-summary-card">
+                <span>🟢</span>
+                <p>Available</p>
+                <h2 id="mapAvailable">6</h2>
+            </div>
+
+            <div class="map-summary-card">
+                <span>🔴</span>
+                <p>Occupied</p>
+                <h2 id="mapOccupied">4</h2>
+            </div>
+
+        </section>
+
+
+        <!-- FILTER -->
+        <section class="map-filter-section">
+
+            <h2>Parking Zones</h2>
+
+            <div class="map-filter-buttons">
+
+                <button class="map-filter active" data-filter="all">
+                    All Zones
+                </button>
+
+                <button class="map-filter" data-filter="student">
+                    Student Parking
+                </button>
+
+                <button class="map-filter" data-filter="staff">
+                    Staff Parking
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- MAP LEGEND -->
+        <section class="map-legend">
+
+            <div>
+                <span class="legend-dot available"></span>
+                Available
+            </div>
+
+            <div>
+                <span class="legend-dot occupied"></span>
+                Occupied
+            </div>
+
+            <div>
+                <span class="legend-dot unknown"></span>
+                Unknown
+            </div>
+
+        </section>
+
+
+        <!-- STUDENT ZONE -->
+        <section class="parking-zone" id="studentZone">
+
+            <div class="zone-heading">
+
+                <div>
+                    <h2>🎓 Student Parking Zone</h2>
+                    <p>Parking spaces reserved for students</p>
+                </div>
+
+                <span class="zone-label student-label">
+                    STUDENT
+                </span>
+
+            </div>
+
+            <div class="parking-grid" id="studentMapSlots"></div>
+
+        </section>
+
+
+        <!-- STAFF ZONE -->
+        <section class="parking-zone" id="staffZone">
+
+            <div class="zone-heading">
+
+                <div>
+                    <h2>🏢 Staff Parking Zone</h2>
+                    <p>Parking spaces reserved for staff</p>
+                </div>
+
+                <span class="zone-label staff-label">
+                    STAFF ONLY
+                </span>
+
+            </div>
+
+            <div class="parking-grid" id="staffMapSlots"></div>
+
+        </section>
+
+
+        <!-- DATA INFORMATION -->
+        <p class="map-data-note">
+            ⚠️ Sample data · Not connected to live camera detection
+        </p>
+
+
+        <!-- FOOTER -->
+        <footer class="dashboard-footer">
+            Smart Campus Parking System (SCPS) © 2026
+        </footer>
+
+    </main>
+
+
+    <!-- JAVASCRIPT -->
+    <script src="js/parking.js"></script>
+
+</body>
+</html>
