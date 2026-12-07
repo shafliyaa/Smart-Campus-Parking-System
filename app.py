@@ -315,7 +315,7 @@ def clamping_management():
         SELECT *
         FROM parking_violations
         WHERE violation_status = 'Pending'
-        AND violation_type = 'Unauthorized parking'
+        AND violation_type LIKE 'Unauthorized parking%'
         ORDER BY violation_time DESC
     """)
 
@@ -580,7 +580,7 @@ def create_payment():
 
         return render_template(
             "payment_success.html",
-            plate_number=violation_id,
+            plate_number=violation["plate_number"],
             amount=violation["fine_amount"],
             payment_method=payment_method,
             transaction_reference=transaction_reference

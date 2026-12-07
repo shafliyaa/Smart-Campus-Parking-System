@@ -1,94 +1,210 @@
-
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Smart Campus Parking System</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JK Dashboard | Smart Campus Parking System</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 
-<body>
+<body class="jk-dashboard">
 
 <div class="container">
 
     <!-- Sidebar -->
-    <div class="sidebar">
-        <h2>SMART CAMPUS PARKING SYSTEM</h2>
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-icon">🚘</div>
+            <h2>SMART CAMPUS<br>PARKING SYSTEM</h2>
+            <p>Jabatan Keselamatan</p>
+        </div>
 
-        <a href="/" class="active">Dashboard</a>
-        <a href="/occupancy">Parking Occupancy</a>
-        <a href="/grace-periods">Grace Period Monitoring</a>
-        <a href="/violations">Violation Management</a>
-        <a href="/clamping">Clamping Management</a>
-    </div>
+        <div class="sidebar-menu">
+            <p class="menu-label">MAIN MENU</p>
+
+            <a href="/" class="active">
+                <span>▦</span> Dashboard
+            </a>
+
+            <a href="/occupancy">
+                <span>🅿</span> Parking Occupancy
+            </a>
+
+            <a href="/grace-periods">
+                <span>◷</span> Grace Period Monitoring
+            </a>
+
+            <a href="/violations">
+                <span>⚠</span> Violation Management
+            </a>
+
+            <a href="/clamping">
+                <span>🔒</span> Clamping Management
+            </a>
+        </div>
+
+        <div class="sidebar-footer">
+            <p>SMART CAMPUS PARKING</p>
+            <small>Security Administration</small>
+        </div>
+    </aside>
 
     <!-- Main Content -->
-    <div class="main-content">
-
-        <div class="header">
-            <h1>Hello, Welcome to Jabatan Keselamatan Dashboard!</h1>
-            <p>A centralized platform for managing and monitoring campus parking.</p>
-        </div>
-        <div class="cards">
-
-            <div class="card">
-                <h3>Active Grace Periods</h3>
-                <h2>{{ active_grace_periods }}</h2>
+    <main class="main-content dashboard-content">
+        <button class="mobile-menu-btn" onclick="toggleSidebar()">
+            ☰ Menu
+        </button>
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div>
+                <p class="breadcrumb">MAIN MENU / DASHBOARD</p>
+                <h1>Security Dashboard</h1>
+                <p class="header-description">
+                    Welcome to the Jabatan Keselamatan monitoring system.
+                    Monitor parking activities and enforcement operations.
+                </p>
             </div>
 
-            <div class="card">
-                <h3>Total Violations</h3>
-                <h2>{{ total_violations }}</h2>
+            <div class="header-tag">
+                <span class="online-dot"></span>
+                Security Monitoring
+            </div>
+        </header>
+
+        <!-- Statistics -->
+        <section class="dashboard-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Parking Overview</h2>
+                    <p>Current parking enforcement statistics</p>
+                </div>
             </div>
 
-        </div>
-        <!-- Final Warning Notifications -->
-        <div class="card">
-            <h2>Final Parking Warnings</h2>
+            <div class="dashboard-stats">
 
-            {% if final_warnings %}
-                {% for vehicle in final_warnings %}
-                    <div class="warning-box">
-                        <h3>⚠️ FINAL PARKING WARNING</h3>
-
-                        <p><strong>Vehicle:</strong> {{ vehicle[0] }}</p>
-                        <p><strong>Role:</strong> {{ vehicle[1] }}</p>
-                        <p><strong>Zone:</strong> {{ vehicle[2] }}</p>
-
-                        <p>
-                            This vehicle has only 2 minutes remaining
-                            to move!
-                        </p>
+                <div class="stat-card grace-stat">
+                    <div class="stat-top">
+                        <div class="stat-icon">◷</div>
+                        <span class="stat-label">MONITORING</span>
                     </div>
-                {% endfor %}
-            {% else %}
-                <p>No final parking warnings at the moment.</p>
-            {% endif %}
-        </div>
-        <!-- Vehicles Requiring Clamping -->
-        <div class="card">
-            <h2>Vehicles Requiring Clamping</h2>
+                    <h3>{{ active_grace_periods }}</h3>
+                    <p>Active Grace Periods</p>
+                    <a href="/grace-periods">View monitoring →</a>
+                </div>
 
-            {% if clamping_vehicles %}
-                {% for vehicle in clamping_vehicles %}
-                    <div class="clamping-box">
-                        <h3>🚨 CLAMPING REQUIRED</h3>
-
-                        <p><strong>Vehicle:</strong> {{ vehicle[0] }}</p>
-                        <p><strong>Role:</strong> {{ vehicle[1] }}</p>
-                        <p><strong>Zone:</strong> {{ vehicle[2] }}</p>
-                        <p><strong>Violation:</strong> {{ vehicle[3] }}</p>
-                        <p><strong>Violation Time:</strong> {{ vehicle[4] }}</p>
-
-                        <p><strong>Action:</strong> Clamp this vehicle.</p>
+                <div class="stat-card violation-stat">
+                    <div class="stat-top">
+                        <div class="stat-icon">⚠</div>
+                        <span class="stat-label">RECORDS</span>
                     </div>
-                {% endfor %}
-            {% else %}
-                <p>No vehicles currently require clamping.</p>
-            {% endif %}
-        </div>
-    </div>
+                    <h3>{{ total_violations }}</h3>
+                    <p>Total Parking Violations</p>
+                    <a href="/violations">View violations →</a>
+                </div>
 
+            </div>
+        </section>
+
+        <!-- Alerts -->
+        <section class="dashboard-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Enforcement Alerts</h2>
+                    <p>Vehicles that require security attention</p>
+                </div>
+            </div>
+
+            <div class="alert-grid">
+
+                <!-- Final Warnings -->
+                <div class="alert-panel final-panel">
+                    <div class="alert-panel-header">
+                        <div class="alert-heading-icon">⚠</div>
+                        <div>
+                            <h3>Final Parking Warnings</h3>
+                            <p>Vehicles with 2 minutes remaining</p>
+                        </div>
+                        <span class="alert-count">{{ final_warnings|length }}</span>
+                    </div>
+
+                    {% if final_warnings %}
+                        {% for vehicle in final_warnings %}
+                            <div class="vehicle-alert">
+                                <div class="vehicle-alert-title">
+                                    <strong>{{ vehicle[0] }}</strong>
+                                    <span class="warning-status">FINAL WARNING</span>
+                                </div>
+
+                                <div class="vehicle-details">
+                                    <p><span>Role</span>{{ vehicle[1] }}</p>
+                                    <p><span>Zone</span>{{ vehicle[2] }}</p>
+                                </div>
+
+                                <p class="alert-message">
+                                    This vehicle has only 2 minutes remaining to move.
+                                </p>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-alert">
+                            <span>✓</span>
+                            <p>No final parking warnings at the moment.</p>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Clamping Required -->
+                <div class="alert-panel clamping-panel">
+                    <div class="alert-panel-header">
+                        <div class="alert-heading-icon">🚨</div>
+                        <div>
+                            <h3>Vehicles Requiring Clamping</h3>
+                            <p>Vehicles requiring immediate action</p>
+                        </div>
+                        <span class="alert-count">{{ clamping_vehicles|length }}</span>
+                    </div>
+
+                    {% if clamping_vehicles %}
+                        {% for vehicle in clamping_vehicles %}
+                            <div class="vehicle-alert">
+                                <div class="vehicle-alert-title">
+                                    <strong>{{ vehicle[0] }}</strong>
+                                    <span class="clamp-status">CLAMP REQUIRED</span>
+                                </div>
+
+                                <div class="vehicle-details">
+                                    <p><span>Role</span>{{ vehicle[1] }}</p>
+                                    <p><span>Zone</span>{{ vehicle[2] }}</p>
+                                    <p><span>Violation</span>{{ vehicle[3] }}</p>
+                                    <p><span>Time</span>{{ vehicle[4] }}</p>
+                                </div>
+
+                                <p class="alert-message">
+                                    Action required: Physically clamp this vehicle.
+                                </p>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-alert">
+                            <span>✓</span>
+                            <p>No vehicles currently require clamping.</p>
+                        </div>
+                    {% endif %}
+                </div>
+
+            </div>
+        </section>
+
+        <footer class="dashboard-footer">
+            Smart Campus Parking System · Jabatan Keselamatan
+        </footer>
+
+    </main>
 </div>
-
+<script>
+function toggleSidebar() {
+    document.getElementById("sidebar").classList.toggle("show");
+}
+</script>
 </body>
 </html>

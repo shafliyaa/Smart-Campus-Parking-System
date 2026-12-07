@@ -1,75 +1,107 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Parking Fine Payment</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Parking Fine Payment</title>
+        <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    </head>
+    <body class="payment-page">
 
-<body>
+        <div class="container">
 
-<div class="container">
+            <div class="header">
+                <h1>Parking Fine Payment</h1>
+                <p>Complete your outstanding parking fine payment.</p>
+            </div>
 
-    <div class="header">
-        <h1>Parking Fine Payment</h1>
-        <p>Complete your outstanding parking fine payment.</p>
-    </div>
+            <div class="payment-card">
 
-    <div class="payment-card">
+                <h2>Outstanding Fine</h2>
 
-        <h2>Outstanding Fine</h2>
+                {% if violation %}
 
-        {% if violation %}
+                    <p><strong>Vehicle Plate:</strong> {{ violation.plate_number }}</p>
+                    <p><strong>Violation:</strong> {{ violation.violation_type }}</p>
+                    <p><strong>Parking Zone:</strong> {{ violation.parking_zone }}</p>
 
-            <p><strong>Vehicle Plate:</strong> {{ violation.plate_number }}</p>
-            <p><strong>Violation:</strong> {{ violation.violation_type }}</p>
-            <p><strong>Parking Zone:</strong> {{ violation.parking_zone }}</p>
+                    <hr>
 
-            <hr>
+                    <h2>Payment Summary</h2>
 
-            <h2>Payment Summary</h2>
+                    <p><strong>Total Amount:</strong>
+                        RM {{ "%.2f"|format(violation.fine_amount) }}
+                    </p>
 
-            <p><strong>Total Amount:</strong>
-                RM {{ "%.2f"|format(violation.fine_amount) }}
-            </p>
+                    <form action="{{ url_for('create_payment') }}" method="POST">
 
-            <form action="{{ url_for('create_payment') }}" method="POST">
+                        <input type="hidden" name="violation_id"
+                            value="{{ violation.violation_id }}">
 
-                <input type="hidden" name="violation_id"
-                       value="{{ violation.violation_id }}">
+                        <h3>Select Payment Method</h3>
 
-                <h3>Select Payment Method</h3>
+                        <div class="payment-methods">
 
-                <label>
-                    <input type="radio" name="payment_method"
-                           value="Online Banking" required>
-                    Online Banking (FPX)
-                </label>
+                            <label class="payment-option">
+                                <input type="radio" name="payment_method"
+                                    value="Online Banking" required>
+                                <span class="payment-icon">🏦</span>
+                                <span class="payment-option-text">
+                                    <strong>Online Banking</strong>
+                                    <small>Pay securely through FPX</small>
+                                </span>
+                            </label>
 
-                <label>
-                    <input type="radio" name="payment_method"
-                           value="Card">
-                    Debit / Credit Card
-                </label>
+                            <label class="payment-option">
+                                <input type="radio" name="payment_method"
+                                    value="Card">
+                                <span class="payment-icon">💳</span>
+                                <span class="payment-option-text">
+                                    <strong>Debit / Credit Card</strong>
+                                    <small>Visa or Mastercard</small>
+                                </span>
+                            </label>
 
-                <button type="submit">Pay Now</button>
+                        </div>
 
-            </form>
+                        <button type="submit" class="pay-button">
+                            Pay Now →
+                        </button>
+                    </form>
 
-        {% else %}
 
-            <p>No outstanding parking fine found.</p>
+                    {% else %}
 
-        {% endif %}
+                        <p>Enter your vehicle plate number to check for outstanding fines.</p>
 
-        <p><small>
-            Simulated payment gateway for academic demonstration.
-        </small></p>
+                        <form action="{{ url_for('payment') }}" method="POST">
 
-    </div>
+                            <div class="plate-search">
+                                <input
+                                    type="text"
+                                    name="plate_number"
+                                    placeholder="Enter vehicle plate number"
+                                    required
+                                    style="text-transform: uppercase;"
+                                >
 
-</div>
+                                <button type="submit" class="pay-button">
+                                    Search Fine
+                                </button>
+                            </div>
 
-</body>
+                        </form>
+
+                    {% endif %}
+
+
+                <p><small>
+                    Simulated payment gateway for academic demonstration.
+                </small></p>
+
+            </div>
+
+        </div>
+
+    </body>
 </html>

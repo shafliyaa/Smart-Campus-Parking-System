@@ -1,183 +1,337 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Clamping Management</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 
-<body>
+<body class="clamping-page">
+
 <div class="container">
 
-    <div class="sidebar">
-        <h2>SMART CAMPUS PARKING SYSTEM</h2>
-
-        <a href="/">Dashboard</a>
-        <a href="/grace-periods">Grace Period Monitoring</a>
-        <a href="/violations">Violation Management</a>
-        <a href="/clamping" class="active">Clamping Management</a>
-    </div>
-
-    <div class="main-content">
-
-        <div class="header">
-            <h1>Clamping Management</h1>
-            <p>Manage vehicles requiring clamping and track completed actions.</p>
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-icon">🚘</div>
+            <h2>SMART CAMPUS<br>PARKING SYSTEM</h2>
+            <p>Jabatan Keselamatan</p>
         </div>
+
+        <div class="sidebar-menu">
+            <p class="menu-label">MAIN MENU</p>
+
+            <a href="/"><span>▦</span> Dashboard</a>
+            <a href="/occupancy"><span>🅿</span> Parking Occupancy</a>
+            <a href="/grace-periods"><span>◷</span> Grace Period Monitoring</a>
+            <a href="/violations"><span>⚠</span> Violation Management</a>
+            <a href="/clamping" class="active"><span>🔒</span> Clamping Management</a>
+        </div>
+
+        <div class="sidebar-footer">
+            <p>SMART CAMPUS PARKING</p>
+            <small>Security Administration</small>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content clamping-content">
+
+        <button class="mobile-menu-btn" onclick="toggleSidebar()">
+            ☰ Menu
+        </button>
+
+        <!-- Header -->
+        <header class="clamping-header">
+            <div>
+                <p class="clamping-breadcrumb">JABATAN KESELAMATAN / OPERATIONS</p>
+                <h1>Clamping Management</h1>
+                <p class="clamping-subtitle">
+                    Manage vehicle clamping, payment verification and vehicle release.
+                </p>
+            </div>
+
+            <div class="clamping-live">
+                <span class="clamping-live-dot"></span>
+                Enforcement Operations
+            </div>
+        </header>
+
+        <!-- Overview Cards -->
+        <section class="clamping-summary">
+
+            <div class="clamping-stat pending-card">
+                <div class="clamping-stat-top">
+                    <span>Pending Clamping</span>
+                    <span class="clamping-stat-icon">◷</span>
+                </div>
+                <h2>{{ pending_vehicles|length }}</h2>
+                <p>Waiting for JK action</p>
+            </div>
+
+            <div class="clamping-stat active-card">
+                <div class="clamping-stat-top">
+                    <span>Currently Clamped</span>
+                    <span class="clamping-stat-icon">🔒</span>
+                </div>
+                <h2>{{ clamped_vehicles|length }}</h2>
+                <p>Vehicles under clamping</p>
+            </div>
+
+            <div class="clamping-stat released-card">
+                <div class="clamping-stat-top">
+                    <span>Released Vehicles</span>
+                    <span class="clamping-stat-icon">✓</span>
+                </div>
+                <h2>{{ released_vehicles|length }}</h2>
+                <p>Successfully released</p>
+            </div>
+
+        </section>
 
         <!-- Pending Clamping -->
-        <div class="card">
-            <h2>Pending Clamping</h2>
+        <section class="clamping-panel">
+
+            <div class="clamping-section-heading">
+                <div>
+                    <div class="clamping-title-line">
+                        <span class="section-indicator pending-indicator"></span>
+                        <h2>Pending Clamping</h2>
+                    </div>
+                    <p>Vehicles requiring immediate physical clamping.</p>
+                </div>
+
+                <span class="clamping-count pending-count">
+                    {{ pending_vehicles|length }} Pending
+                </span>
+            </div>
 
             {% if pending_vehicles %}
-            <table>
-                <thead>
-                    <tr>
-                        <th>Plate Number</th>
-                        <th>Role</th>
-                        <th>Parking Zone</th>
-                        <th>Violation Time</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
+            <div class="clamping-table-wrapper">
+                <table class="clamping-table">
+                    <thead>
+                        <tr>
+                            <th>Plate Number</th>
+                            <th>Role</th>
+                            <th>Parking Zone</th>
+                            <th>Violation Time</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
 
-                <tbody>
-                    {% for vehicle in pending_vehicles %}
-                    <tr>
-                        <td>{{ vehicle.plate_number }}</td>
-                        <td>{{ vehicle.user_role }}</td>
-                        <td>{{ vehicle.parking_zone }}</td>
-                        <td>{{ vehicle.violation_time }}</td>
-                        <td>Pending</td>
-                        <td>
-                            <form action="{{ url_for('mark_clamped', violation_id=vehicle.violation_id) }}"
-                                  method="POST"
-                                  onsubmit="return confirm('Confirm this vehicle has been clamped?');">
-                                <button type="submit" class="clamped-btn">
-                                    Mark as Clamped
-                                </button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                    <tbody>
+                        {% for vehicle in pending_vehicles %}
+                        <tr>
+                            <td class="clamping-plate">{{ vehicle.plate_number }}</td>
+                            <td>{{ vehicle.user_role }}</td>
+                            <td>{{ vehicle.parking_zone }}</td>
+                            <td>{{ vehicle.violation_time }}</td>
+
+                            <td>
+                                <span class="clamping-status pending-status">
+                                    Pending
+                                </span>
+                            </td>
+
+                            <td>
+                                <form
+                                    action="{{ url_for('mark_clamped', violation_id=vehicle.violation_id) }}"
+                                    method="POST"
+                                    onsubmit="return confirm('Confirm this vehicle has been physically clamped?');">
+
+                                    <button type="submit" class="clamping-action-btn">
+                                        Mark as Clamped
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
 
             {% else %}
-                <p>No vehicles waiting for clamping.</p>
+            <div class="clamping-empty">
+                <span>✓</span>
+                <strong>No pending clamping</strong>
+                <p>There are currently no vehicles waiting for clamping.</p>
+            </div>
             {% endif %}
-        </div>
 
-
+        </section>
 
         <!-- Currently Clamped -->
-        <div class="card">
-            <h2>Currently Clamped</h2>
+        <section class="clamping-panel">
+
+            <div class="clamping-section-heading">
+                <div>
+                    <div class="clamping-title-line">
+                        <span class="section-indicator active-indicator"></span>
+                        <h2>Currently Clamped</h2>
+                    </div>
+                    <p>Monitor fine payments and manage vehicle release.</p>
+                </div>
+
+                <span class="clamping-count active-count">
+                    {{ clamped_vehicles|length }} Clamped
+                </span>
+            </div>
 
             {% if clamped_vehicles %}
-            <table>
-                <thead>
-                    <tr>
-                        <th>Plate Number</th>
-                        <th>Role</th>
-                        <th>Parking Zone</th>
-                        <th>Fine</th>
-                        <th>Payment Status</th>
-                        <th>Demerit Points</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
+            <div class="clamping-table-wrapper">
+                <table class="clamping-table">
+                    <thead>
+                        <tr>
+                            <th>Plate Number</th>
+                            <th>Role</th>
+                            <th>Parking Zone</th>
+                            <th>Fine</th>
+                            <th>Payment Status</th>
+                            <th>Demerit Points</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
 
-                <tbody>
-                    {% for vehicle in clamped_vehicles %}
-                    <tr>
-                        <td>{{ vehicle.plate_number }}</td>
-                        <td>{{ vehicle.user_role }}</td>
-                        <td>{{ vehicle.parking_zone }}</td>
-                        <td>RM {{ "%.2f"|format(vehicle.fine_amount) }}</td>
+                    <tbody>
+                        {% for vehicle in clamped_vehicles %}
+                        <tr>
+                            <td class="clamping-plate">{{ vehicle.plate_number }}</td>
+                            <td>{{ vehicle.user_role }}</td>
+                            <td>{{ vehicle.parking_zone }}</td>
 
-                        <td>
-                            {% if vehicle.payment_status == 'Paid' %}
-                                <span class="paid-status">Paid</span>
-                            {% else %}
-                                <span class="unpaid-status">Unpaid</span>
-                            {% endif %}
-                        </td>
+                            <td class="clamping-fine">
+                                RM {{ "%.2f"|format(vehicle.fine_amount or 0) }}
+                            </td>
 
-                        <td>
-                            {% if vehicle.user_role == 'Student' %}
-                                {{ vehicle.demerit_points }} points
-                            {% else %}
-                                —
-                            {% endif %}
-                        </td>
+                            <td>
+                                {% if vehicle.payment_status == 'Paid' %}
+                                    <span class="clamping-status paid-status">Paid</span>
+                                {% else %}
+                                    <span class="clamping-status unpaid-status">Unpaid</span>
+                                {% endif %}
+                            </td>
 
-                        <td>
-                            {% if vehicle.payment_status == 'Paid' %}
-                                <form action="{{ url_for('mark_released', violation_id=vehicle.violation_id) }}"
-                                    method="POST"
-                                    onsubmit="return confirm('Has the clamp physically been removed from this vehicle?');">
+                            <td>
+                                {% if vehicle.user_role == 'Student' %}
+                                    {{ vehicle.demerit_points or 0 }} points
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
 
-                                    <button type="submit" class="clamped-btn">
-                                        Mark as Unclamped
-                                    </button>
+                            <td>
+                                {% if vehicle.payment_status == 'Paid' %}
+                                    <form
+                                        action="{{ url_for('mark_released', violation_id=vehicle.violation_id) }}"
+                                        method="POST"
+                                        onsubmit="return confirm('Has the clamp physically been removed from this vehicle?');">
 
-                                </form>
-                            {% else %}
-                                <span>Awaiting Payment</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                                        <button type="submit" class="clamping-action-btn release-action-btn">
+                                            Mark as Unclamped
+                                        </button>
+                                    </form>
+                                {% else %}
+                                    <span class="awaiting-payment">
+                                        Awaiting Payment
+                                    </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
 
             {% else %}
-                <p>No vehicles are currently clamped.</p>
+            <div class="clamping-empty">
+                <span>🔒</span>
+                <strong>No currently clamped vehicles</strong>
+                <p>No vehicles are currently under clamping.</p>
+            </div>
             {% endif %}
-        </div>
+
+        </section>
 
         <!-- Released Vehicles -->
-        <div class="card">
-            <h2>Released Vehicles</h2>
+        <section class="clamping-panel">
+
+            <div class="clamping-section-heading">
+                <div>
+                    <div class="clamping-title-line">
+                        <span class="section-indicator released-indicator"></span>
+                        <h2>Released Vehicles</h2>
+                    </div>
+                    <p>History of vehicles that have completed the release process.</p>
+                </div>
+
+                <span class="clamping-count released-count">
+                    {{ released_vehicles|length }} Released
+                </span>
+            </div>
 
             {% if released_vehicles %}
-            <table>
-                <thead>
-                    <tr>
-                        <th>Plate Number</th>
-                        <th>Role</th>
-                        <th>Parking Zone</th>
-                        <th>Fine</th>
-                        <th>Released At</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
+            <div class="clamping-table-wrapper">
+                <table class="clamping-table">
+                    <thead>
+                        <tr>
+                            <th>Plate Number</th>
+                            <th>Role</th>
+                            <th>Parking Zone</th>
+                            <th>Fine</th>
+                            <th>Released At</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
 
-                <tbody>
-                    {% for vehicle in released_vehicles %}
-                    <tr>
-                        <td>{{ vehicle.plate_number }}</td>
-                        <td>{{ vehicle.user_role }}</td>
-                        <td>{{ vehicle.parking_zone }}</td>
-                        <td>RM {{ "%.2f"|format(vehicle.fine_amount) }}</td>
-                        <td>{{ vehicle.released_at }}</td>
-                        <td>
-                            <span class="paid-status">Released</span>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                    <tbody>
+                        {% for vehicle in released_vehicles %}
+                        <tr>
+                            <td class="clamping-plate">{{ vehicle.plate_number }}</td>
+                            <td>{{ vehicle.user_role }}</td>
+                            <td>{{ vehicle.parking_zone }}</td>
+
+                            <td class="clamping-fine">
+                                RM {{ "%.2f"|format(vehicle.fine_amount or 0) }}
+                            </td>
+
+                            <td>{{ vehicle.released_at }}</td>
+
+                            <td>
+                                <span class="clamping-status released-status">
+                                    Released
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
 
             {% else %}
-                <p>No vehicles have been released yet.</p>
+            <div class="clamping-empty">
+                <span>✓</span>
+                <strong>No released vehicles yet</strong>
+                <p>Completed vehicle releases will appear here.</p>
+            </div>
             {% endif %}
-        </div>
 
+        </section>
 
-    </div>
+        <footer class="clamping-footer">
+            Smart Campus Parking System · Jabatan Keselamatan
+        </footer>
+
+    </main>
 </div>
+
+<script>
+    function toggleSidebar() {
+        document.querySelector(".sidebar").classList.toggle("show");
+    }
+</script>
+
 </body>
 </html>
