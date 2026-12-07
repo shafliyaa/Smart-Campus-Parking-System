@@ -1855,10 +1855,11 @@ textarea {
 }
 
 .violation-content {
-    padding: 25px 20px;
+    padding: 34px;
     min-width: 0;
     width: 100%;
 }
+
 
 /* Header */
 
@@ -2382,7 +2383,7 @@ textarea {
 }
 
 .clamping-content {
-    padding: 25px 20px;
+    padding: 34px;
     min-width: 0;
     width: 100%;
 }
