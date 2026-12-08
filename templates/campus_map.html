@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>USM Smart Campus Parking Map</title>
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body, html { height: 100%; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+
+        /* Full-screen USM Map */
+        #usm-map { height: 100vh; width: 100vw; z-index: 1; }
+
+        /* Floating Top Header Card */
+        .floating-header {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(8px);
+            padding: 18px 32px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+            text-align: center;
+            width: 90%;
+            max-width: 580px;
+            border: 1px solid #e2e8f0;
+            transition: left 0.3s ease;
+        }
+        .floating-header h1 {
+            font-size: 26px;
+            color: #1e1b4b;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+        .floating-header p {
+            font-size: 13px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        /* Floating Status Pill Bar */
+        .status-pill {
+            position: absolute;
+            top: 118px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: #ffffff;
+            padding: 8px 20px;
+            border-radius: 999px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 600;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            transition: left 0.3s ease;
+        }
+        .dot { height: 11px; width: 11px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+        .green-dot { background: #16a34a; }
+        .red-dot { background: #dc2626; }
+
+        /* Left Slide-out Sidebar Drawer (Matches Reference UI) */
+        .sidebar-drawer {
+            position: absolute;
+            top: 0;
+            left: -400px; /* Hidden by default */
+            width: 370px;
+            max-width: 90vw;
+            height: 100vh;
+            background: #ffffff;
+            z-index: 1100;
+            box-shadow: 6px 0 25px rgba(0, 0, 0, 0.15);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 28px 24px;
+            transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-right: 1px solid #e2e8f0;
+        }
+        .sidebar-drawer.open {
+            left: 0;
+        }
+
+        .sidebar-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .selected-label {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            color: #64748b;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .close-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+        .close-btn:hover { background: #e2e8f0; }
+
+        .zone-heading {
+            font-size: 28px;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.2;
+            margin-bottom: 6px;
+        }
+        .zone-subtitle {
+            font-size: 14px;
+            color: #64748b;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .role-pill {
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #ffffff;
+            text-transform: uppercase;
+        }
+        .role-Visitor { background: #0284c7; }
+        .role-Student { background: #7c3aed; }
+        .role-Staff { background: #d97706; }
+
+        /* Bays Container Card inside Sidebar */
+        .bays-panel {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 16px;
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+        .bays-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        .bay-item {
+            padding: 16px 10px;
+            border-radius: 12px;
+            color: white;
+            font-weight: 700;
+            text-align: center;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+            transition: transform 0.15s ease, opacity 0.2s;
+        }
+        .bay-item:hover { transform: translateY(-2px); opacity: 0.92; }
+        .bay-Available { background: #16a34a; } /* GREEN */
+        .bay-Occupied { background: #dc2626; }  /* RED */
+
+        /* Bottom Action Button (Matches Purple Button in Reference) */
+        .directions-btn {
+            width: 100%;
+            padding: 15px;
+            background: #4c1d95;
+            color: #ffffff;
+            border: none;
+            border-radius: 14px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-decoration: none;
+            box-shadow: 0 6px 16px rgba(76, 29, 149, 0.3);
+            transition: background 0.2s;
+        }
+        .directions-btn:hover { background: #3b0764; }
+
+        /* Custom Map Pin Markers */
+        .custom-pin {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        .pin-green { background-color: #16a34a; }
+        .pin-red { background-color: #dc2626; }
+    </style>
+</head>
+<body>
+
+    <!-- Left Slide-out Sidebar Drawer -->
+    <aside class="sidebar-drawer" id="sidebar-drawer">
+        <div>
+            <div class="sidebar-top-row">
+                <span class="selected-label">📍 SELECTED PARKING ZONE</span>
+                <button class="close-btn" onclick="closeSidebar()" title="Close">&times;</button>
+            </div>
+            <h2 class="zone-heading" id="sb-zone-name">Select a Zone</h2>
+            <div class="zone-subtitle">
+                <span id="sb-summary-text">0 bays available</span>
+                <span class="role-pill" id="sb-role-badge">Role</span>
+            </div>
+        </div>
+
+        <div class="bays-panel">
+            <div class="bays-grid" id="sb-bays-grid">
+                <!-- Real-time parking bays rendered here -->
+            </div>
+            <p style="font-size: 11px; color: #64748b; text-align: center; margin-top: 14px;">
+                Click any bay to simulate real-time vehicle detection (Green/Red)
+            </p>
+        </div>
+
+        <a id="sb-directions-link" href="#" target="_blank" class="directions-btn">
+            <span>&#10148;</span> Get Driving Directions
+        </a>
+    </aside>
+
+    <!-- Floating Title Card -->
+    <div class="floating-header">
+        <h1>USM Campus Parking Map</h1>
+        <p>Real-Time Parking Availability Locator for USM Main Campus</p>
+    </div>
+
+    <!-- Floating Legend & Live Counter Pill -->
+    <div class="status-pill">
+        <span><span class="dot green-dot"></span>Available: <strong id="total-avail">0</strong></span>
+        <span>•</span>
+        <span><span class="dot red-dot"></span>Occupied: <strong id="total-occ">0</strong></span>
+        <span>•</span>
+        <span style="color:#64748b; font-weight:normal;">Click a pin on the map</span>
+    </div>
+
+    <!-- Leaflet Map Container -->
+    <div id="usm-map"></div>
+
+    <script>
+        // Center on USM Main Campus, Penang
+        const map = L.map('usm-map', { zoomControl: false }).setView([5.3556, 100.3020], 17);
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        const zoneCoordinates = {
+            "Mosque Area": [5.3563, 100.3041],       // Masjid Al-Malik Khalid USM
+            "Desasiswa Harapan": [5.3547, 100.2994], // Desasiswa Fajar Harapan USM
+            "School CS": [5.3551, 100.3016]          // School of Computer Sciences USM
+        };
+
+        const markers = {};
+        let latestZonesData = {};
+        let selectedZoneName = null;
+
+        function createPinIcon(availableCount, totalCount) {
+            const isFull = availableCount === 0;
+            const colorClass = isFull ? 'pin-red' : 'pin-green';
+            return L.divIcon({
+                className: '',
+                html: `<div class="custom-pin ${colorClass}" style="width:48px; height:48px;">
+                        <span style="font-size:14px; line-height:1;">${availableCount}/${totalCount}</span>
+                        <span style="font-size:9px; font-weight:normal;">FREE</span>
+                       </div>`,
+                iconSize: [48, 48],
+                iconAnchor: [24, 24]
+            });
+        }
+
+        function openSidebar(locationName) {
+            selectedZoneName = locationName;
+            renderSidebarContent();
+            document.getElementById('sidebar-drawer').classList.add('open');
+
+            // Smoothly pan map slightly to center the selected building nicely next to sidebar
+            const coords = zoneCoordinates[locationName];
+            if (coords) {
+                map.flyTo([coords[0], coords[1] - 0.0008], 18, { duration: 0.6 });
+            }
+        }
+
+        function closeSidebar() {
+            selectedZoneName = null;
+            document.getElementById('sidebar-drawer').classList.remove('open');
+        }
+
+        function renderSidebarContent() {
+            if (!selectedZoneName || !latestZonesData[selectedZoneName]) return;
+
+            const info = latestZonesData[selectedZoneName];
+            const totalSlots = info.available + info.occupied;
+
+            document.getElementById('sb-zone-name').textContent = selectedZoneName;
+            document.getElementById('sb-summary-text').textContent = `${info.available} of ${totalSlots} bays available`;
+
+            const badge = document.getElementById('sb-role-badge');
+            badge.textContent = info.role;
+            badge.className = `role-pill role-${info.role}`;
+
+            // Set Google Maps navigation link for the selected USM parking zone
+            const coords = zoneCoordinates[selectedZoneName];
+            if (coords) {
+                document.getElementById('sb-directions-link').href =
+                    `https://www.google.com/maps/dir/?api=1&destination=${coords[0]},${coords[1]}`;
+            }
+
+            const grid = document.getElementById('sb-bays-grid');
+            grid.innerHTML = info.slots.map(slot => `
+                <button class="bay-item bay-${slot.status}" onclick="toggleSlot('${slot.slot_id}')">
+                    <div style="font-size:15px;">${slot.slot_id}</div>
+                    <div style="font-size:11px; font-weight:normal; margin-top:4px; opacity:0.95;">
+                        ${slot.status === 'Available' ? 'GREEN • Available' : 'RED • Occupied'}
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        async function updateCampusMap() {
+            const res = await fetch('/api/campus-map');
+            latestZonesData = await res.json();
+
+            let totalAvail = 0;
+            let totalOcc = 0;
+
+            for (const [locationName, info] of Object.entries(latestZonesData)) {
+                totalAvail += info.available;
+                totalOcc += info.occupied;
+
+                const coords = zoneCoordinates[locationName];
+                if (!coords) continue;
+
+                const totalSlots = info.available + info.occupied;
+                const icon = createPinIcon(info.available, totalSlots);
+
+                if (!markers[locationName]) {
+                    const marker = L.marker(coords, { icon: icon }).addTo(map);
+                    marker.on('click', () => openSidebar(locationName));
+                    markers[locationName] = marker;
+                } else {
+                    markers[locationName].setIcon(icon);
+                }
+            }
+
+            document.getElementById('total-avail').textContent = totalAvail;
+            document.getElementById('total-occ').textContent = totalOcc;
+
+            // Keep open sidebar updated in real-time
+            if (selectedZoneName) {
+                renderSidebarContent();
+            }
+        }
+
+        async function toggleSlot(slotId) {
+            await fetch(`/api/campus-map/toggle/${slotId}`, { method: 'POST' });
+            await updateCampusMap();
+        }
+
+        updateCampusMap();
+        setInterval(updateCampusMap, 3000); // Auto-refresh every 3 seconds
+    </script>
+</body>
+</html>

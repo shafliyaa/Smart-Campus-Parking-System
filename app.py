@@ -6,6 +6,7 @@ import threading
 from database import connect_db
 from enforcement.violations import update_violations, delete_violation
 from datetime import datetime, timedelta
+from parking_map_module import get_campus_map_status, toggle_or_update_slot, send_student_expiry_email
 import secrets
 
 app = Flask(__name__)
@@ -771,7 +772,18 @@ def get_synthetic_ocr_records():
         if db is not None:
             db.close()
 
+@app.route("/campus-map")
+def campus_map_page():
+    return render_template("campus_map.html")
 
+@app.route("/api/campus-map")
+def api_campus_map():
+    return jsonify(get_campus_map_status())
+
+@app.route("/api/campus-map/toggle/<slot_id>", methods=["POST"])
+def api_toggle_slot(slot_id):
+    toggle_or_update_slot(slot_id)
+    return jsonify({"status": "updated", "slot_id": slot_id})
 
 if __name__ == "__main__":
 
