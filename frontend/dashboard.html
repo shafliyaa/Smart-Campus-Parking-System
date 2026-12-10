@@ -93,6 +93,68 @@
         </section>
 
 
+        <!-- PARKING STATUS BANNER -->
+        <section class="dashboard-section">
+
+            <div id="parkingStatusBanner" class="parking-status-banner status-safe">
+
+                <div class="status-banner-icon" id="statusBannerIcon">
+                    ✅
+                </div>
+
+                <div class="status-banner-content">
+
+                    <h2 id="statusBannerTitle">
+                        You're parking safely!
+                    </h2>
+
+                    <p id="statusBannerMessage">
+                        No parking violations detected. Have a great day!
+                    </p>
+
+                    <p id="violationTimer" class="violation-timer" style="display: none;">
+                    </p>
+
+                </div>
+
+                <div class="status-banner-action">
+
+                    <button id="payNowButton" class="pay-now-button" style="display: none;">
+                        💳 Pay Now
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <!-- DEMO CONTROLS -->
+            <div class="status-demo-controls">
+
+                <p><strong>Demo Controls:</strong> Test different parking situations.</p>
+
+                <button type="button" onclick="setParkingStatus('safe')">
+                    🟦 Normal
+                </button>
+
+                <button type="button" onclick="setParkingStatus('violation')">
+                    🔴 Violation Detected
+                </button>
+
+                <button type="button" onclick="setParkingStatus('reminder')">
+                    ⏰ 2 Minutes Remaining
+                </button>
+
+                <button type="button" onclick="setParkingStatus('fee')">
+                    🟠 Fee Due
+                </button>
+
+            </div>
+
+
+        </section>
+
+
         <!-- PARKING STATISTICS -->
         <section class="dashboard-section">
 
@@ -127,7 +189,10 @@
             </div>
 
         </section>
-
+        
+<p id="lastUpdated" class="sample-label">
+    Sample data · Not connected to live camera detection
+</p>
 
         <!-- PARKING ZONES -->
         

@@ -215,6 +215,106 @@ document.getElementById("lastUpdated").textContent =
     "Sample data · Not connected to live camera detection";
 
 
+/* ==================================
+   PARKING STATUS BANNER
+================================== */
+
+function setParkingStatus(status) {
+
+    const banner = document.getElementById("parkingStatusBanner");
+    const icon = document.getElementById("statusBannerIcon");
+    const title = document.getElementById("statusBannerTitle");
+    const message = document.getElementById("statusBannerMessage");
+    const timer = document.getElementById("violationTimer");
+    const payButton = document.getElementById("payNowButton");
+
+    // Reset previous banner styles
+    banner.classList.remove(
+        "status-safe",
+        "status-violation",
+        "status-fee-due"
+    );
+
+    // NORMAL PARKING
+    if (status === "safe") {
+
+        banner.classList.add("status-safe");
+
+        icon.textContent = "✅";
+        title.textContent = "You're parking safely!";
+        message.textContent =
+            "No parking violations detected. Have a great day!";
+
+        timer.style.display = "none";
+        payButton.style.display = "none";
+
+    }
+
+    // VIOLATION DETECTED
+    else if (status === "violation") {
+
+        banner.classList.add("status-violation");
+
+        icon.textContent = "⚠️";
+        title.textContent = "Parking Violation Detected!";
+        message.textContent =
+            "Your vehicle has been detected in Staff Parking. Please move your vehicle immediately.";
+
+        timer.textContent = "⏱️ Grace period: 10 minutes remaining.";
+        timer.style.display = "block";
+
+        payButton.style.display = "none";
+
+    }
+
+    // 2 MINUTES REMAINING
+    else if (status === "reminder") {
+
+        banner.classList.add("status-violation");
+
+        icon.textContent = "⏰";
+        title.textContent = "Urgent Parking Reminder!";
+        message.textContent =
+            "Your vehicle is still in Staff Parking. Please move it now to avoid a parking fee.";
+
+        timer.textContent = "⚠️ Only 2 minutes remaining!";
+        timer.style.display = "block";
+
+        payButton.style.display = "none";
+
+    }
+
+    // FEE DUE
+    else if (status === "fee") {
+
+        banner.classList.add("status-fee-due");
+
+        icon.textContent = "💳";
+        title.textContent = "Parking Fee Due!";
+        message.textContent =
+            "Your 10-minute grace period has expired. Please proceed with payment.";
+
+        timer.textContent = "Parking violation fee is outstanding.";
+        timer.style.display = "block";
+
+        payButton.style.display = "inline-block";
+
+    }
+
+}
+
+
+
+/* PAYMENT PAGE NAVIGATION */
+
+document.getElementById("payNowButton").addEventListener("click", function() {
+
+    window.location.href = "payment.html";
+
+});
+
+
+
 /* START DASHBOARD */
 
 updateDashboard();

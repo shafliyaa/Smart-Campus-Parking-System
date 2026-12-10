@@ -9,30 +9,30 @@ const matricInput = document.getElementById("matricNumber");
 const facultyInput = document.getElementById("faculty");
 
 
-/* SHOW STUDENT FIELDS BASED ON USER ROLE */
+
+/* SHOW FIELDS BASED ON USER ROLE */
 
 roleInput.addEventListener("change", function() {
 
     if (roleInput.value === "Student") {
 
         studentFields.hidden = false;
-
         matricInput.required = true;
-        facultyInput.required = true;
 
     } else {
 
         studentFields.hidden = true;
-
         matricInput.required = false;
-        facultyInput.required = false;
-
         matricInput.value = "";
-        facultyInput.value = "";
 
     }
 
+    // Faculty is required for BOTH roles
+    facultyInput.required = roleInput.value === "Student" ||
+                            roleInput.value === "Staff";
+
 });
+
 
 
 /* REGISTER USER */
@@ -87,37 +87,48 @@ registerForm.addEventListener("submit", function(event) {
     }
 
 
-    // CHECK STUDENT INFORMATION
+   // CHECK STUDENT INFORMATION
 
-    if (role === "Student" && (!matricNumber || !faculty)) {
+if (role === "Student" && !matricNumber) {
 
-        message.textContent =
-            "Please enter your matric number and school/faculty.";
+    message.textContent =
+        "Please enter your matriculation number.";
 
-        message.style.color = "red";
+    message.style.color = "red";
 
-        return;
-    }
+    return;
+}
+
+// CHECK FACULTY FOR BOTH ROLES
+
+if (!faculty) {
+
+    message.textContent =
+        "Please enter your school/faculty.";
+
+    message.style.color = "red";
+
+    return;
+}
 
 
     // SAVE USER PROFILE INFORMATION
 
-    const user = {
+   const user = {
 
-        name: fullname,
-        email: email,
-        role: role,
-        plate: plate,
+    name: fullname,
+    email: email,
+    password: password,
+    role: role,
+    plate: plate,
 
-        matricNumber: role === "Student"
-            ? matricNumber
-            : "Not applicable",
+    matricNumber: role === "Student"
+        ? matricNumber
+        : "Not applicable",
 
-        faculty: role === "Student"
-            ? faculty
-            : "Not applicable"
+    faculty: faculty
 
-    };
+};
 
 
     // SAVE PROFILE TO LOCAL STORAGE
@@ -132,6 +143,10 @@ registerForm.addEventListener("submit", function(event) {
 
     message.style.color = "green";
 
+// REDIRECT TO DASHBOARD
+setTimeout(function () {
+    window.location.href = "dashboard.html";
+}, 1000);
 
     console.log("Registration Details:", user);
 

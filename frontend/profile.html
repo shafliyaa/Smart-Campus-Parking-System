@@ -69,34 +69,55 @@
             </div>
         </section>
 
-        <!-- STUDENT INFORMATION -->
-        <section class="dashboard-section" id="studentProfileSection">
-            <h2>Student Information</h2>
+ 
+<!-- STUDENT INFORMATION -->
+<section class="dashboard-section" id="studentProfileSection">
+    <h2>Student Information</h2>
 
-            <div class="profile-card">
-                <p>
-                    <strong>Matriculation Number:</strong>
-                    <span id="profileMatric">-</span>
-                </p>
+    <div class="profile-card">
+        <p>
+            <strong>Matriculation Number:</strong>
+            <span id="profileMatric">-</span>
+        </p>
 
-                <p>
-                    <strong>School / Faculty:</strong>
-                    <span id="profileFaculty">-</span>
-                </p>
-            </div>
-        </section>
+        <p>
+            <strong>School / Faculty:</strong>
+            <span id="profileFaculty">-</span>
+        </p>
+    </div>
+</section>
 
-        <!-- VEHICLE INFORMATION -->
-        <section class="dashboard-section">
-            <h2>Vehicle Information</h2>
+<!-- STAFF INFORMATION -->
+<section class="dashboard-section" id="staffProfileSection" hidden>
+    <h2>Staff Information</h2>
 
-            <div class="profile-card">
-                <p>
-                    <strong>Vehicle Plate Number:</strong>
-                    <span id="profilePlate">-</span>
-                </p>
-            </div>
-        </section>
+    <div class="profile-card">
+        <p>
+            <strong>School / Faculty:</strong>
+            <span id="profileStaffFaculty">-</span>
+        </p>
+    </div>
+</section>
+
+
+        
+<!-- VEHICLE INFORMATION -->
+<section class="dashboard-section">
+    <h2>Vehicle Information</h2>
+
+    <div class="profile-card">
+
+        <div id="registeredVehicleList">
+            <p>Loading registered vehicles...</p>
+        </div>
+
+        <a href="vehicle-registration.html" class="btn">
+            + Register New Vehicle
+        </a>
+
+    </div>
+</section>
+
 
         <!-- PAYMENT SUMMARY -->
         <section class="dashboard-section">
@@ -119,9 +140,9 @@
         <section class="dashboard-section">
             <h2>Payment Fee History</h2>
 
-            <div class="profile-card">
-                <p>No payment records available yet.</p>
-            </div>
+            <div class="profile-card" id="paymentHistory">
+    <p>No payment records available yet.</p>
+</div>
         </section>
 
         <footer class="dashboard-footer">

@@ -196,3 +196,37 @@ updateMapSummary();
 setupMapFilters();
 
 console.log("SCPS Parking Map Loaded Successfully");
+
+
+/* =====================================
+   PARKING MAP ZOOM CONTROLS
+===================================== */
+
+let mapZoom = 1;
+
+const studentGrid = document.getElementById("studentMapSlots");
+const staffGrid = document.getElementById("staffMapSlots");
+
+function updateMapZoom() {
+    studentGrid.style.transform = `scale(${mapZoom})`;
+    staffGrid.style.transform = `scale(${mapZoom})`;
+}
+
+document.getElementById("zoomIn").addEventListener("click", function() {
+    if (mapZoom < 1.5) {
+        mapZoom += 0.1;
+        updateMapZoom();
+    }
+});
+
+document.getElementById("zoomOut").addEventListener("click", function() {
+    if (mapZoom > 0.7) {
+        mapZoom -= 0.1;
+        updateMapZoom();
+    }
+});
+
+document.getElementById("zoomReset").addEventListener("click", function() {
+    mapZoom = 1;
+    updateMapZoom();
+});

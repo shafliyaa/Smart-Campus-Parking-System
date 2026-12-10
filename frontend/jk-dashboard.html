@@ -1,0 +1,321 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SCPS - JK Dashboard</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dashboard-body jk-dashboard-page">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="sidebar-logo">
+            <span>🚗</span>
+            <h2>SCPS</h2>
+        </div>
+
+        <p class="menu-heading">JK MANAGEMENT</p>
+
+        <a href="jk-dashboard.html" class="menu-link active">
+            📊 JK Dashboard
+        </a>
+
+        <a href="#currentViolations" class="menu-link">
+            ⚠️ Violation Records
+        </a>
+
+        <a href="#violationHistory" class="menu-link">
+            📋 Violation History
+        </a>
+
+        <div class="sidebar-bottom">
+            <a href="login.html" class="menu-link logout-link">
+                ↪ Logout
+            </a>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard-content">
+
+        <!-- HEADER -->
+        <header class="dashboard-topbar">
+
+            <div>
+                <h2>JK Dashboard</h2>
+                <p>Jabatan Keselamatan - Parking Enforcement</p>
+            </div>
+
+            <div class="user-info">
+                <div class="user-avatar">JK</div>
+
+                <div>
+                    <strong>JK Officer</strong>
+                    <p>Jabatan Keselamatan</p>
+                </div>
+            </div>
+
+        </header>
+
+
+        <!-- WELCOME SECTION -->
+        <section class="map-welcome">
+
+            <h2>Welcome, JK Officer 👮</h2>
+
+            <p>
+                Monitor parking violations, vehicle records
+                and outstanding parking fees.
+            </p>
+
+        </section>
+
+
+        <!-- OVERVIEW CARDS -->
+        <section class="map-summary">
+
+            <div class="map-summary-card">
+                <span>⚠️</span>
+                <p>Total Violations</p>
+                <h2 id="totalViolations">0</h2>
+            </div>
+
+            <div class="map-summary-card">
+                <span>🔴</span>
+                <p>Unpaid Fines</p>
+                <h2 id="unpaidFines">0</h2>
+            </div>
+
+            <div class="map-summary-card">
+                <span>🟢</span>
+                <p>Paid Fines</p>
+                <h2 id="paidFines">0</h2>
+            </div>
+
+            <div class="map-summary-card">
+                <span>📋</span>
+                <p>Violation History</p>
+                <h2 id="historyCount">0</h2>
+            </div>
+
+        </section>
+
+
+        <!-- CURRENT VIOLATION RECORDS -->
+        <section class="dashboard-section" id="currentViolations">
+
+            <h2>⚠️ Current Violation Records</h2>
+
+            <p>
+                Monitor vehicles that have received parking violations.
+            </p>
+
+            <!-- SEARCH CURRENT VIOLATIONS -->
+            <div class="jk-search-box">
+
+                <input
+                    type="text"
+                    id="currentViolationSearch"
+                    placeholder="🔍 Search plate number, user, school or location..."
+                >
+
+            </div>
+
+            <!-- CURRENT VIOLATION FILTERS -->
+            <div class="jk-filter-box">
+
+                <label for="currentPaymentFilter">
+                    Payment Status:
+                </label>
+
+                <select id="currentPaymentFilter">
+                    <option value="all">All Payments</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Unpaid">Unpaid</option>
+                </select>
+
+                <label for="currentDateFilter">
+                    Violation Date:
+                </label>
+
+                <input
+                    type="date"
+                    id="currentDateFilter"
+                    class="violation-date-filter"
+                >
+
+            </div>
+
+            <!-- EXPORT CURRENT VIOLATIONS -->
+<div class="jk-export-box">
+
+    <button type="button" id="exportCurrentViolations">
+        📥 Export Current Violations
+    </button>
+
+</div>
+
+            <div class="table-container">
+
+                <table class="violation-table">
+
+                    <thead>
+                        <tr>
+                            <th>Date & Time</th>
+                            <th>Plate Number</th>
+                            <th>User</th>
+                            <th>School / Faculty</th>
+                            <th>Location</th>
+                            <th>Payment Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="currentViolationList">
+                        <tr>
+                            <td colspan="7">Loading violation records...</td>
+                        </tr>
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- VIOLATION HISTORY -->
+        <section class="dashboard-section" id="violationHistory">
+
+            <h2>📋 Violation History</h2>
+
+            <p>
+                View previous parking violations and their payment records.
+            </p>
+
+            <!-- SEARCH VIOLATION HISTORY -->
+            <div class="jk-search-box">
+
+                <input
+                    type="text"
+                    id="historyViolationSearch"
+                    placeholder="🔍 Search previous violations..."
+                >
+
+            </div>
+
+            <!-- HISTORY FILTERS -->
+            <div class="jk-filter-box">
+
+                <label for="historyPaymentFilter">
+                    Payment Status:
+                </label>
+
+                <select id="historyPaymentFilter">
+                    <option value="all">All Payments</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Unpaid">Unpaid</option>
+                </select>
+
+                <label for="historyDateFilter">
+                    Violation Date:
+                </label>
+
+                <input
+                    type="date"
+                    id="historyDateFilter"
+                    class="violation-date-filter"
+                >
+
+            </div>
+
+            <!-- EXPORT VIOLATION HISTORY -->
+<div class="jk-export-box">
+
+    <button type="button" id="exportViolationHistory">
+        📥 Export Violation History
+    </button>
+
+</div>
+
+            <div class="table-container">
+
+                <table class="violation-table">
+
+                    <thead>
+                        <tr>
+                            <th>Date & Time</th>
+                            <th>Plate Number</th>
+                            <th>User</th>
+                            <th>School / Faculty</th>
+                            <th>Location</th>
+                            <th>Payment Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="violationHistoryList">
+                        <tr>
+                            <td colspan="7">Loading violation history...</td>
+                        </tr>
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- VIOLATION DETAILS MODAL -->
+        <div id="violationModal" class="violation-modal">
+
+            <div class="violation-modal-content">
+
+                <div class="violation-modal-header">
+
+                    <h2>📋 Violation Details</h2>
+
+                    <button type="button" id="closeViolationModal">
+                        ✕
+                    </button>
+
+                </div>
+
+                <div id="violationDetailsContent">
+
+                    <!-- Details will appear here -->
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- DATA NOTICE -->
+        <p class="map-data-note">
+            ⚠️ Demonstration data · Not connected to the enforcement database yet.
+        </p>
+
+
+        <!-- FOOTER -->
+        <footer class="dashboard-footer">
+            Smart Campus Parking System (SCPS) © 2026
+        </footer>
+
+    </main>
+
+    <script src="js/jk-dashboard.js"></script>
+
+</body>
+</html>

@@ -1626,180 +1626,735 @@ button:hover {
 
 
 
+/* ==================================
+   DASHBOARD PARKING STATUS BANNER
+================================== */
 
-/* =====================================
-   SCPS PROFILE SIDEBAR IMPROVEMENT
-===================================== */
-
-/* SIDEBAR SIZE AND APPEARANCE */
-.profile-page .sidebar {
-    width: 240px;
-    min-width: 240px;
-    flex: 0 0 240px;
-    min-height: 100vh;
-    box-sizing: border-box;
-    padding: 30px 18px;
-    background: #172554;
-    display: flex;
-    flex-direction: column;
-}
-
-/* SCPS LOGO */
-.profile-page .sidebar h2 {
-    color: #ffffff;
-    font-size: 25px;
-    font-weight: 700;
-    margin: 0 0 40px;
-    padding-left: 10px;
-    letter-spacing: 1px;
-}
-
-/* NAVIGATION MENU */
-.profile-page .sidebar nav {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-/* NAVIGATION LINKS */
-.profile-page .sidebar nav a {
-    display: block;
-    color: #cbd5e1;
-    text-decoration: none;
-    font-size: 14px;
-    font-weight: 500;
-    padding: 13px 15px;
-    border-radius: 8px;
-    transition: 0.2s ease;
-}
-
-/* HOVER EFFECT */
-.profile-page .sidebar nav a:hover {
-    background: #1e40af;
-    color: #ffffff;
-    padding-left: 20px;
-}
-
-/* ACTIVE PAGE */
-.profile-page .sidebar nav a.active {
-    background: #2563eb;
-    color: #ffffff;
-    font-weight: 600;
-}
-
-/* LOGOUT LINK */
-.profile-page .sidebar nav a:last-child {
-    margin-top: 25px;
-}
-
-/* RESPONSIVE SIDEBAR */
-@media (max-width: 768px) {
-    .profile-page .sidebar {
-        width: 190px;
-        min-width: 190px;
-        flex-basis: 190px;
-        padding: 25px 12px;
-    }
-
-    .profile-page .sidebar nav a {
-        font-size: 12px;
-        padding: 11px 10px;
-    }
-}
-
-
-
-
-/* =====================================
-   PROFILE SIDEBAR - MATCH DASHBOARD
-===================================== */
-
-.profile-page .sidebar {
-    width: 230px;
-    height: 100vh;
-    position: fixed;
-    top: 0;
-    left: 0;
-    background: #172554;
-    color: white;
-    padding: 25px 15px;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-}
-
-.profile-page .sidebar-logo {
+.parking-status-banner {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 0 10px;
-    margin-bottom: 40px;
+    gap: 20px;
+    padding: 24px 28px;
+    border-radius: 14px;
+    border-left: 6px solid;
+    transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 
-.profile-page .sidebar-logo span {
-    font-size: 28px;
+.status-safe {
+    background-color: #eff6ff;
+    border-left-color: #2563eb;
+    color: #1e40af;
 }
 
-.profile-page .sidebar-logo h2 {
+.status-violation {
+    background-color: #fef2f2;
+    border-left-color: #dc2626;
+    color: #991b1b;
+}
+
+.status-fee-due {
+    background-color: #fff7ed;
+    border-left-color: #f97316;
+    color: #9a3412;
+}
+
+.status-banner-icon {
+    font-size: 38px;
+    flex-shrink: 0;
+}
+
+.status-banner-content {
+    flex: 1;
+}
+
+.status-banner-content h2 {
+    margin: 0 0 8px;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.status-banner-content p {
     margin: 0;
-    font-size: 25px;
-    color: white;
-}
-
-.profile-page .menu-heading {
-    color: #94a3b8;
-    font-size: 11px;
-    padding-left: 12px;
-    font-weight: bold;
-    letter-spacing: 1px;
-    margin-bottom: 15px;
-}
-
-.profile-page .sidebar nav {
-    display: flex;
-    flex-direction: column;
-}
-
-.profile-page .menu-link {
-    display: block;
-    color: #cbd5e1;
-    text-decoration: none;
-    padding: 14px 12px;
-    border-radius: 8px;
-    margin-bottom: 8px;
     font-size: 14px;
-    transition: 0.2s ease;
+    line-height: 1.6;
 }
 
-.profile-page .menu-link:hover,
-.profile-page .menu-link.active {
-    background: #1e40af;
+.status-banner-content .violation-timer {
+    margin-top: 8px;
+    font-weight: 700;
+}
+
+.status-banner-action {
+    flex-shrink: 0;
+}
+
+.pay-now-button {
+    background-color: #ea580c;
     color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
 }
 
-.profile-page .sidebar-bottom {
-    margin-top: auto;
+.pay-now-button:hover {
+    background-color: #c2410c;
 }
 
-.profile-page .logout-link {
-    color: #fca5a5;
-}
+/* RESPONSIVE BANNER */
 
-/* KEEP CONTENT ALIGNED WITH SIDEBAR */
-.profile-page .dashboard-content {
-    margin-left: 230px;
-}
-
-/* MOBILE RESPONSIVE */
-@media (max-width: 650px) {
-    .profile-page .sidebar {
-        position: static;
-        width: 100%;
-        height: auto;
+@media (max-width: 600px) {
+    .parking-status-banner {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 20px;
     }
 
-    .profile-page .dashboard-content {
-        margin-left: 0;
+    .status-banner-action {
+        width: 100%;
+    }
+
+    .pay-now-button {
+        width: 100%;
+    }
+}
+
+
+
+
+/* PARKING STATUS DEMO CONTROLS */
+
+.status-demo-controls {
+    margin-top: 15px;
+    padding: 15px;
+    background: #ffffff;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+}
+
+.status-demo-controls p {
+    margin: 0 0 12px;
+    color: #334155;
+    font-size: 14px;
+}
+
+.status-demo-controls button {
+    margin: 4px;
+    padding: 9px 14px;
+    border: none;
+    border-radius: 7px;
+    background: #e2e8f0;
+    color: #1e293b;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.status-demo-controls button:hover {
+    background: #cbd5e1;
+}
+
+
+
+
+
+/* ==================================
+   SCPS PAYMENT PAGE
+================================== */
+
+.payment-status-card {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 25px;
+    background: #fff7ed;
+    border-left: 6px solid #f97316;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+}
+
+.payment-status-icon {
+    font-size: 38px;
+}
+
+.payment-status-card h3 {
+    margin: 0 0 8px;
+    color: #9a3412;
+}
+
+.payment-status-card p {
+    margin: 0 0 12px;
+    color: #64748b;
+}
+
+.payment-status-label {
+    display: inline-block;
+    padding: 5px 12px;
+    background: #fee2e2;
+    color: #b91c1c;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.payment-card {
+    background: #ffffff;
+    padding: 25px 30px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+}
+
+.payment-detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 17px 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.payment-detail-row strong {
+    color: #1e293b;
+}
+
+.payment-detail-row span {
+    color: #64748b;
+    text-align: right;
+}
+
+.payment-detail-row:last-of-type {
+    border-bottom: none;
+}
+
+.unpaid-text {
+    color: #dc2626 !important;
+    font-weight: 700;
+}
+
+.payment-summary-card {
+    max-width: 750px;
+}
+
+.total-payment-row {
+    margin-top: 10px;
+    padding-top: 22px;
+    border-top: 2px solid #e2e8f0;
+    border-bottom: none;
+    font-size: 18px;
+}
+
+.total-payment-row strong:last-child {
+    color: #1d4ed8;
+    font-size: 23px;
+}
+
+.sample-payment-note {
+    margin: 12px 0;
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.confirm-payment-button {
+    width: 100%;
+    margin-top: 15px;
+    padding: 15px;
+    background: #2563eb;
+    color: #ffffff;
+    border: none;
+    border-radius: 9px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.confirm-payment-button:hover {
+    background: #1d4ed8;
+}
+
+.payment-disclaimer {
+    margin: 14px 0 0;
+    color: #64748b;
+    font-size: 12px;
+    text-align: center;
+}
+
+/* PAYMENT PAGE RESPONSIVE */
+
+@media (max-width: 600px) {
+    .payment-card {
+        padding: 18px;
+    }
+
+    .payment-detail-row {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .payment-detail-row span {
+        text-align: left;
+    }
+
+    .payment-status-card {
+        align-items: flex-start;
+    }
+}
+
+
+
+
+
+/* PAYMENT SUCCESS STATUS */
+
+.payment-status-label.paid {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.paid-text {
+    color: #15803d !important;
+    font-weight: 700;
+}
+
+.confirm-payment-button:disabled {
+    background: #16a34a;
+    cursor: not-allowed;
+}
+
+
+
+
+/* ==================================
+   MULTIPLE VIOLATION PAYMENT CARDS
+================================== */
+
+.payment-history-description {
+    color: #64748b;
+    margin-bottom: 20px;
+}
+
+.add-violation-container {
+    margin-bottom: 22px;
+}
+
+.add-violation-button {
+    padding: 12px 18px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.add-violation-button:hover {
+    background: #1d4ed8;
+}
+
+.add-violation-container p {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 8px;
+}
+
+.violations-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.violation-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+}
+
+.violation-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.violation-card-header h3 {
+    margin: 0;
+    color: #1e293b;
+}
+
+.violation-card p {
+    color: #64748b;
+    margin: 8px 0;
+}
+
+.violation-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    border-top: 1px solid #e2e8f0;
+    margin-top: 16px;
+    padding-top: 16px;
+}
+
+.violation-fee {
+    font-size: 20px;
+    font-weight: 700;
+    color: #1e40af;
+}
+
+.violation-paid {
+    background: #dcfce7;
+    color: #15803d;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.violation-unpaid {
+    background: #fee2e2;
+    color: #b91c1c;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.violation-pay-button {
+    padding: 10px 16px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.violation-pay-button:hover {
+    background: #1d4ed8;
+}
+
+.violation-pay-button:disabled {
+    background: #16a34a;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .violation-card-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .violation-card-header {
+        align-items: flex-start;
+    }
+}
+
+
+
+/* PAYMENT PAGE - WHITE BANNER TEXT */
+.payment-page .dashboard-welcome h1 {
+    color: #ffffff !important;
+}
+
+.payment-page .dashboard-welcome p {
+    color: #ffffff !important;
+}
+
+
+/* FIX DASHBOARD BLUE WELCOME BANNER TEXT */
+.dashboard-body .dashboard-welcome h1,
+.dashboard-body .dashboard-welcome p {
+    color: #ffffff !important;
+}
+
+
+
+
+/* =====================================
+   PARKING MAP ZOOM CONTROLS
+===================================== */
+
+.parking-map-page .map-zoom-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 15px 0;
+}
+
+.parking-map-page .map-zoom-controls span {
+    color: #344563;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.parking-map-page .map-zoom-controls button {
+    padding: 9px 15px;
+    background: white;
+    color: #2449b5;
+    border: 1px solid #d5deed;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.parking-map-page .map-zoom-controls button:hover {
+    background: #2449b5;
+    color: white;
+}
+
+
+
+/* =====================================
+   JK DASHBOARD STYLING
+===================================== */
+
+.jk-dashboard-page .map-welcome {
+    margin-bottom: 25px;
+}
+
+.jk-dashboard-page .map-summary {
+    margin-bottom: 30px;
+}
+
+.jk-dashboard-page .dashboard-section {
+    margin-bottom: 30px;
+}
+
+.jk-dashboard-page .dashboard-section > p {
+    color: #64748b;
+    margin-bottom: 18px;
+}
+
+/* VIOLATION TABLE CONTAINER */
+
+.jk-dashboard-page .table-container {
+    width: 100%;
+    overflow-x: auto;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+}
+
+/* VIOLATION TABLE */
+
+.jk-dashboard-page .violation-table {
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.jk-dashboard-page .violation-table th {
+    background: #1e40af;
+    color: white;
+    padding: 15px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.jk-dashboard-page .violation-table td {
+    padding: 15px 12px;
+    border-bottom: 1px solid #e5e7eb;
+    color: #334155;
+    font-size: 13px;
+}
+
+.jk-dashboard-page .violation-table tbody tr:hover {
+    background: #f1f5f9;
+}
+
+.jk-dashboard-page .violation-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* PAYMENT STATUS LABELS */
+
+.jk-dashboard-page .payment-status {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.jk-dashboard-page .payment-paid {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.jk-dashboard-page .payment-unpaid {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+/* MOBILE RESPONSIVENESS */
+
+@media (max-width: 768px) {
+    .jk-dashboard-page .table-container {
+        overflow-x: auto;
+    }
+}
+
+
+/* =====================================
+   JK DASHBOARD SUMMARY CARD LAYOUT
+===================================== */
+
+.jk-dashboard-page .map-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    width: 100%;
+}
+
+.jk-dashboard-page .map-summary-card {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+/* TABLET */
+@media (max-width: 1000px) {
+    .jk-dashboard-page .map-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* MOBILE */
+@media (max-width: 550px) {
+    .jk-dashboard-page .map-summary {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* =====================================
+   JK DASHBOARD - VIOLATION DETAILS MODAL
+===================================== */
+
+.jk-dashboard-page .violation-modal {
+    display: none;
+    position: fixed;
+    z-index: 9999;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    padding: 20px;
+    align-items: center;
+    justify-content: center;
+}
+
+.jk-dashboard-page .violation-modal.show {
+    display: flex;
+}
+
+.jk-dashboard-page .violation-modal-content {
+    background: white;
+    width: 100%;
+    max-width: 600px;
+    max-height: 85vh;
+    overflow-y: auto;
+    border-radius: 14px;
+    padding: 25px;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.2);
+}
+
+.jk-dashboard-page .violation-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.jk-dashboard-page .violation-modal-header h2 {
+    margin: 0;
+    color: #1e3a8a;
+    font-size: 21px;
+}
+
+.jk-dashboard-page #closeViolationModal {
+    border: none;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-size: 18px;
+    font-weight: bold;
+    width: 35px;
+    height: 35px;
+    min-width: 35px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    border-radius: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.jk-dashboard-page #closeViolationModal:hover {
+    background: #fecaca;
+}
+
+.jk-dashboard-page .violation-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.jk-dashboard-page .violation-detail-item {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px;
+}
+
+.jk-dashboard-page .violation-detail-item strong {
+    display: block;
+    color: #64748b;
+    font-size: 12px;
+    margin-bottom: 7px;
+}
+
+.jk-dashboard-page .violation-detail-item span {
+    color: #1e293b;
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.jk-dashboard-page .view-details-btn {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.jk-dashboard-page .view-details-btn:hover {
+    background: #1d4ed8;
+}
+
+@media (max-width: 550px) {
+    .jk-dashboard-page .violation-detail-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .jk-dashboard-page .violation-modal-content {
+        padding: 18px;
     }
 }
