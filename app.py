@@ -1,3 +1,4 @@
+from computer_vision.synthetic_format import validate_synthetic_format
 import json
 from pathlib import Path
 from flask import Flask, render_template, request, redirect, url_for, jsonify
@@ -650,6 +651,21 @@ def receive_synthetic_ocr():
             "message": "Demonstration text must not exceed 100 characters."
         }), 400
 
+    # Validate synthetic demonstration format
+    demonstration_text = demonstration_text.strip().upper()
+
+    format_valid = validate_synthetic_format(demonstration_text)
+
+    if not format_valid:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Invalid synthetic demonstration format.",
+            "format_valid": False,
+            "format_status": "INVALID"
+        }), 400
+
+    format_status = "VALID"
+
     # Validate confidence
     confidence = data["confidence"]
 
@@ -690,11 +706,18 @@ def receive_synthetic_ocr():
         demo_id = cursor.lastrowid
 
         return jsonify({
-            "status": "SUCCESS",
-            "message": "Synthetic OCR result saved to MySQL.",
-            "demo_id": demo_id,
-            "received_data": data
-        }), 200
+        "status": "SUCCESS",
+        "message": "Synthetic OCR result saved to MySQL.",
+        "demo_id": demo_id,
+        "received_data": {
+            "demonstration_text": demonstration_text,
+            "confidence": confidence,
+            "status": data["status"],
+            "source": data["source"]
+        },
+        "format_valid": format_valid,
+        "format_status": format_status
+    }), 200
 
     except Exception:
         if db is not None:
