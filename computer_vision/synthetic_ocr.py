@@ -2,24 +2,9 @@
 import cv2
 import easyocr
 import numpy as np
-import re
+from computer_vision.synthetic_format import validate_synthetic_format
 
 reader = easyocr.Reader(['en'], gpu=False)
-
-
-def validate_synthetic_format(text):
-    """
-    Validate fabricated SCPS demonstration text.
-    This is not a vehicle registration validator.
-    """
-    if not isinstance(text, str):
-        return False
-
-    pattern = r"^DEMO[A-Z0-9]{1,8}$"
-
-    return bool(
-        re.fullmatch(pattern, text.strip().upper())
-    )
 
 
 def generate_synthetic_plate(text="DEMO123"):
