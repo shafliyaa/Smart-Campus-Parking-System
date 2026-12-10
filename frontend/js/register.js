@@ -1,4 +1,10 @@
 
+/* ==================================
+   SCPS USER REGISTRATION
+   MULTIPLE ACCOUNT SUPPORT
+   FRONTEND DEMONSTRATION VERSION
+================================== */
+
 const registerForm = document.getElementById("registerForm");
 const message = document.getElementById("message");
 
@@ -7,7 +13,6 @@ const studentFields = document.getElementById("studentFields");
 
 const matricInput = document.getElementById("matricNumber");
 const facultyInput = document.getElementById("faculty");
-
 
 
 /* SHOW FIELDS BASED ON USER ROLE */
@@ -27,12 +32,11 @@ roleInput.addEventListener("change", function() {
 
     }
 
-    // Faculty is required for BOTH roles
-    facultyInput.required = roleInput.value === "Student" ||
-                            roleInput.value === "Staff";
+    facultyInput.required =
+        roleInput.value === "Student" ||
+        roleInput.value === "Staff";
 
 });
-
 
 
 /* REGISTER USER */
@@ -40,6 +44,7 @@ roleInput.addEventListener("change", function() {
 registerForm.addEventListener("submit", function(event) {
 
     event.preventDefault();
+
 
     // GET FORM VALUES
 
@@ -87,67 +92,170 @@ registerForm.addEventListener("submit", function(event) {
     }
 
 
-   // CHECK STUDENT INFORMATION
+    // CHECK STUDENT INFORMATION
 
-if (role === "Student" && !matricNumber) {
+    if (role === "Student" && !matricNumber) {
 
-    message.textContent =
-        "Please enter your matriculation number.";
+        message.textContent =
+            "Please enter your matriculation number.";
 
-    message.style.color = "red";
+        message.style.color = "red";
 
-    return;
-}
-
-// CHECK FACULTY FOR BOTH ROLES
-
-if (!faculty) {
-
-    message.textContent =
-        "Please enter your school/faculty.";
-
-    message.style.color = "red";
-
-    return;
-}
+        return;
+    }
 
 
-    // SAVE USER PROFILE INFORMATION
+    // CHECK FACULTY
 
-   const user = {
+    if (!faculty) {
 
-    name: fullname,
-    email: email,
-    password: password,
-    role: role,
-    plate: plate,
+        message.textContent =
+            "Please enter your school/faculty.";
 
-    matricNumber: role === "Student"
-        ? matricNumber
-        : "Not applicable",
+        message.style.color = "red";
 
-    faculty: faculty
-
-};
+        return;
+    }
 
 
-    // SAVE PROFILE TO LOCAL STORAGE
+    /* ==================================
+       RETRIEVE EXISTING USER ACCOUNTS
+    ================================== */
 
-    localStorage.setItem("scpsUser", JSON.stringify(user));
+    let users = [];
+
+    try {
+
+        users = JSON.parse(
+            localStorage.getItem("scpsUsers") || "[]"
+        );
+
+        if (!Array.isArray(users)) {
+            users = [];
+        }
+
+    } catch (error) {
+
+        users = [];
+
+    }
 
 
-    // DISPLAY SUCCESS MESSAGE
+    // MIGRATE PREVIOUS SINGLE ACCOUNT IF NECESSARY
+
+    const oldUser = localStorage.getItem("scpsUser");
+
+    if (oldUser) {
+
+        try {
+
+            const previousUser = JSON.parse(oldUser);
+
+            if (
+                previousUser &&
+                previousUser.email &&
+                !users.some(function(item) {
+                    return item.email.toLowerCase() ===
+                        previousUser.email.toLowerCase();
+                })
+            ) {
+
+                users.push(previousUser);
+
+            }
+
+        } catch (error) {
+
+            console.log("Previous account could not be migrated.");
+
+        }
+
+    }
+
+
+    /* ==================================
+       CHECK DUPLICATE EMAIL
+    ================================== */
+
+    const emailExists = users.some(function(user) {
+
+        return user.email &&
+            user.email.toLowerCase() === email.toLowerCase();
+
+    });
+
+    if (emailExists) {
+
+        message.textContent =
+            "This email is already registered. Please log in instead.";
+
+        message.style.color = "red";
+
+        return;
+    }
+
+
+    /* ==================================
+       CREATE NEW USER
+    ================================== */
+
+    const user = {
+
+        name: fullname,
+        email: email,
+        password: password,
+        role: role,
+        plate: plate,
+
+        matricNumber: role === "Student"
+            ? matricNumber
+            : "Not applicable",
+
+        faculty: faculty
+
+    };
+
+
+    /* ==================================
+       SAVE MULTIPLE USER ACCOUNTS
+    ================================== */
+
+    users.push(user);
+
+    localStorage.setItem(
+        "scpsUsers",
+        JSON.stringify(users)
+    );
+
+
+    // SET CURRENT LOGGED-IN USER
+
+    localStorage.setItem(
+        "scpsUser",
+        JSON.stringify(user)
+    );
+
+
+    // SUCCESS MESSAGE
 
     message.textContent =
         "Registration successful! Welcome, " + fullname + "!";
 
     message.style.color = "green";
 
-// REDIRECT TO DASHBOARD
-setTimeout(function () {
-    window.location.href = "dashboard.html";
-}, 1000);
 
-    console.log("Registration Details:", user);
+    // REDIRECT TO DASHBOARD
+
+    setTimeout(function() {
+
+        window.location.href = "dashboard.html";
+
+    }, 1000);
+
+
+    console.log("Registered User:", user);
+    console.log("Total Registered Accounts:", users.length);
 
 });
+
+console.log("SCPS Multiple Account Registration Loaded Successfully");

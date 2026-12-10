@@ -1,21 +1,26 @@
 
 /* ==================================
    SCPS USER LOGIN
+   MULTIPLE ACCOUNT SUPPORT
    FRONTEND DEMONSTRATION VERSION
 ================================== */
 
 const loginForm = document.getElementById("loginForm");
 const message = document.getElementById("message");
 
+
 loginForm.addEventListener("submit", function(event) {
 
     event.preventDefault();
 
+
     // GET LOGIN DETAILS
+
     const email = document.getElementById("email")
         .value.trim().toLowerCase();
 
-    const password = document.getElementById("password").value;
+    const password =
+        document.getElementById("password").value;
 
 
     /* ==================================
@@ -32,10 +37,15 @@ loginForm.addEventListener("submit", function(event) {
 
         message.style.color = "green";
 
-        sessionStorage.setItem("scpsJKAuthenticated", "true");
+        sessionStorage.setItem(
+            "scpsJKAuthenticated",
+            "true"
+        );
 
         setTimeout(function() {
+
             window.location.href = "jk-dashboard.html";
+
         }, 1000);
 
         return;
@@ -43,46 +53,86 @@ loginForm.addEventListener("submit", function(event) {
 
 
     /* ==================================
-       STUDENT / STAFF LOGIN
+       RETRIEVE ALL REGISTERED ACCOUNTS
     ================================== */
 
-    const savedUser = localStorage.getItem("scpsUser");
-
-    if (!savedUser) {
-
-        message.textContent =
-            "No account found. Please register first.";
-
-        message.style.color = "red";
-
-        return;
-    }
-
-    let user;
+    let users = [];
 
     try {
 
-        user = JSON.parse(savedUser);
+        users = JSON.parse(
+            localStorage.getItem("scpsUsers") || "[]"
+        );
+
+        if (!Array.isArray(users)) {
+            users = [];
+        }
 
     } catch (error) {
 
-        message.textContent =
-            "Unable to retrieve account information.";
+        users = [];
 
-        message.style.color = "red";
-
-        return;
     }
 
 
-    // VERIFY EMAIL AND PASSWORD
-    if (
-        !user ||
-        !user.email ||
-        !user.password ||
-        user.email.trim().toLowerCase() !== email ||
-        user.password !== password
-    ) {
+    /* ==================================
+       SUPPORT OLD SINGLE ACCOUNT
+    ================================== */
+
+    const oldUser = localStorage.getItem("scpsUser");
+
+    if (oldUser) {
+
+        try {
+
+            const previousUser = JSON.parse(oldUser);
+
+            if (
+                previousUser &&
+                previousUser.email &&
+                !users.some(function(user) {
+
+                    return user.email &&
+                        user.email.toLowerCase() ===
+                        previousUser.email.toLowerCase();
+
+                })
+            ) {
+
+                users.push(previousUser);
+
+                localStorage.setItem(
+                    "scpsUsers",
+                    JSON.stringify(users)
+                );
+
+            }
+
+        } catch (error) {
+
+            console.log("Unable to retrieve previous account.");
+
+        }
+
+    }
+
+
+    /* ==================================
+       FIND MATCHING USER ACCOUNT
+    ================================== */
+
+    const matchedUser = users.find(function(user) {
+
+        return user.email &&
+            user.email.trim().toLowerCase() === email &&
+            user.password === password;
+
+    });
+
+
+    // LOGIN FAILED
+
+    if (!matchedUser) {
 
         message.textContent =
             "Incorrect email or password. Please try again.";
@@ -93,16 +143,24 @@ loginForm.addEventListener("submit", function(event) {
     }
 
 
-    // LOGIN SUCCESSFUL
+    /* ==================================
+       LOGIN SUCCESSFUL
+    ================================== */
+
+    localStorage.setItem(
+        "scpsUser",
+        JSON.stringify(matchedUser)
+    );
+
     message.textContent =
-        "Login successful! Redirecting...";
+        "Login successful! Welcome, " +
+        matchedUser.name + "!";
 
     message.style.color = "green";
 
-    localStorage.setItem("scpsUser", JSON.stringify(user));
 
+    // REDIRECT TO USER DASHBOARD
 
-    // REDIRECT TO STUDENT / STAFF DASHBOARD
     setTimeout(function() {
 
         window.location.href = "dashboard.html";
@@ -111,3 +169,5 @@ loginForm.addEventListener("submit", function(event) {
 
 });
 
+
+console.log("SCPS Multiple Account Login Loaded Successfully");
