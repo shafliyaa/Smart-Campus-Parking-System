@@ -2,18 +2,27 @@
 import cv2
 import easyocr
 import numpy as np
+import re
 
-
-# Initialise OCR reader
 reader = easyocr.Reader(['en'], gpu=False)
 
 
-def generate_synthetic_plate(text="DEMO123"):
+def validate_synthetic_format(text):
     """
-    Generate a synthetic plate-like image
-    for OCR demonstration only.
+    Validate fabricated SCPS demonstration text.
+    This is not a vehicle registration validator.
     """
+    if not isinstance(text, str):
+        return False
 
+    pattern = r"^DEMO[A-Z0-9]{1,8}$"
+
+    return bool(
+        re.fullmatch(pattern, text.strip().upper())
+    )
+
+
+def generate_synthetic_plate(text="DEMO123"):
     image = np.ones((120, 400, 3), dtype=np.uint8) * 255
 
     cv2.rectangle(
@@ -38,20 +47,26 @@ def generate_synthetic_plate(text="DEMO123"):
 
 
 def run_synthetic_ocr():
-
     image = generate_synthetic_plate()
-
     results = reader.readtext(image)
 
     if results:
-        detected_text = results[0][1]
+        detected_text = results[0][1].strip()
         confidence = float(results[0][2])
+
+        format_valid = validate_synthetic_format(
+            detected_text
+        )
 
         ocr_result = {
             "demonstration_text": detected_text,
             "confidence": round(confidence, 2),
             "status": "SUCCESS",
-            "source": "SYNTHETIC"
+            "source": "SYNTHETIC",
+            "format_valid": format_valid,
+            "format_status": (
+                "VALID" if format_valid else "INVALID"
+            )
         }
 
     else:
@@ -59,23 +74,9 @@ def run_synthetic_ocr():
             "demonstration_text": None,
             "confidence": 0.0,
             "status": "NO_TEXT_DETECTED",
-            "source": "SYNTHETIC"
+            "source": "SYNTHETIC",
+            "format_valid": False,
+            "format_status": "INVALID"
         }
 
     return image, ocr_result
-
-
-if __name__ == "__main__":
-
-    image, result = run_synthetic_ocr()
-
-    print("\n===== SCPS SYNTHETIC OCR =====")
-    print("Demonstration Text:", result["demonstration_text"])
-    print("Confidence:", result["confidence"])
-    print("Status:", result["status"])
-    print("Source:", result["source"])
-
-    cv2.imshow("Synthetic OCR Demonstration", image)
-
-    cv2.waitKey(0)
-    cv2.destroyAllWindows()
