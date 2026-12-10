@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SCPS - Register</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <div class="login-container">
+
+        <h1>SCPS</h1>
+        <h2>Create Your Account</h2>
+
+        <p>Register to use the Smart Campus Parking System.</p>
+
+        <form id="registerForm">
+
+            <label for="fullname">Full Name</label>
+            <input
+                type="text"
+                id="fullname"
+                placeholder="Enter your full name"
+                required
+            >
+
+            <label for="email">University Email</label>
+            <input
+                type="email"
+                id="email"
+                placeholder="Enter your university email"
+                required
+            >
+
+            <label for="password">Password</label>
+            <input
+                type="password"
+                id="password"
+                placeholder="Create a password"
+                minlength="8"
+                required
+            >
+
+            <label for="confirmPassword">Confirm Password</label>
+            <input
+                type="password"
+                id="confirmPassword"
+                placeholder="Confirm your password"
+                required
+            >
+
+            <label for="role">User Role</label>
+            <select id="role" required>
+                <option value="">Select your role</option>
+                <option value="Student">Student</option>
+                <option value="Staff">Staff</option>
+            </select>
+
+
+            <!-- STUDENT INFORMATION -->
+<div id="studentFields" hidden>
+
+    <label for="matricNumber">Matriculation Number</label>
+    <input
+        type="text"
+        id="matricNumber"
+        placeholder="Enter your matric number"
+    >
+
+</div>
+
+<!-- FACULTY INFORMATION (BOTH STUDENT AND STAFF) -->
+<label for="faculty">School / Faculty</label>
+<input
+    type="text"
+    id="faculty"
+    placeholder="Enter your school or faculty"
+>
+
+
+            <label for="plate">Vehicle Plate Number</label>
+            <input
+                type="text"
+                id="plate"
+                placeholder="Example: ABC1234"
+                required
+            >
+
+            <button type="submit">Register</button>
+
+        </form>
+
+        <p id="message"></p>
+
+        <p>
+            Already have an account?
+            <a href="login.html">Login here</a>
+        </p>
+
+        <a href="index.html">Back to Home</a>
+
+    </div>
+
+    <script src="js/register.js"></script>
+
+</body>
+</html>
+

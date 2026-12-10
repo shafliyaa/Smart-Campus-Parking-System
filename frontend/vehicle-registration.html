@@ -1,0 +1,80 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vehicle Registration | SCPS</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/vehicle-registration.css">
+</head>
+
+<body>
+
+    <header class="dashboard-header">
+        <h2>🚗 Smart Campus Parking System</h2>
+        <a href="dashboard.html">Back to Dashboard</a>
+    </header>
+
+    <main class="dashboard-body">
+
+        <section class="dashboard-welcome">
+            <h1>Vehicle Registration</h1>
+            <p>Register your vehicle to use campus parking facilities.</p>
+        </section>
+
+        <section class="dashboard-section">
+            <h2>📝 Register a New Vehicle</h2>
+
+            <form id="vehicleForm">
+
+                <label for="plateNumber">Vehicle Plate Number</label>
+                <input
+                    type="text"
+                    id="plateNumber"
+                    placeholder="e.g. ABC1234"
+                    required
+                >
+
+                <label for="vehicleType">Vehicle Type</label>
+                <select id="vehicleType" required>
+                    <option value="">Select vehicle type</option>
+                    <option value="Car">Car</option>
+                    <option value="Motorcycle">Motorcycle</option>
+                </select>
+
+                <label for="vehicleBrand">Vehicle Brand</label>
+                <input
+                    type="text"
+                    id="vehicleBrand"
+                    placeholder="e.g. Perodua"
+                    required
+                >
+
+                <label for="vehicleModel">Vehicle Model</label>
+                <input
+                    type="text"
+                    id="vehicleModel"
+                    placeholder="e.g. Myvi"
+                    required
+                >
+
+                <label for="vehicleColor">Vehicle Colour</label>
+                <input
+                    type="text"
+                    id="vehicleColor"
+                    placeholder="e.g. White"
+                    required
+                >
+
+                <button type="submit">Register Vehicle</button>
+
+                <p id="vehicleMessage"></p>
+
+            </form>
+        </section>
+
+    </main>
+<script src="js/vehicle.js"></script>
+</body>
+</html>

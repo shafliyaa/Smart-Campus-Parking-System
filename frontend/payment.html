@@ -1,0 +1,136 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SCPS - Payment</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dashboard-body payment-page">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="sidebar-logo">
+            <span>🚗</span>
+            <h2>SCPS</h2>
+        </div>
+
+        <p class="menu-heading">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-link">
+            🏠 Dashboard
+        </a>
+
+        <a href="parking-map.html" class="menu-link">
+            🅿️ Parking Map
+        </a>
+
+        <a href="notifications.html" class="menu-link">
+            🔔 Notifications
+        </a>
+
+        <a href="profile.html" class="menu-link">
+            👤 My Profile
+        </a>
+
+        <div class="sidebar-bottom">
+            <a href="login.html" class="menu-link logout-link">
+                ↪ Logout
+            </a>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard-content">
+
+        <!-- HEADER -->
+        <header class="dashboard-topbar">
+
+            <div>
+                <h2>Parking Payment</h2>
+                <p>Manage your outstanding parking fees</p>
+            </div>
+
+            <div class="user-info">
+                <div class="user-avatar" id="paymentAvatar">U</div>
+
+                <div>
+                    <strong id="paymentUserName">User</strong>
+                    <p id="paymentUserRole">Student</p>
+                </div>
+            </div>
+
+        </header>
+
+
+        <!-- WELCOME BANNER -->
+        <section class="dashboard-welcome">
+
+            <div>
+                <h1>Payment Centre 💳</h1>
+
+                <p>
+                    Review your parking violation and payment details.
+                </p>
+            </div>
+
+            <div class="welcome-icon">
+                💰
+            </div>
+
+        </section>
+
+
+ 
+       
+
+<!-- VIOLATIONS AND PAYMENT HISTORY -->
+<section class="dashboard-section">
+
+    <div class="section-heading">
+        <h2>Violations & Payment History</h2>
+        <span class="sample-label">Demo Mode</span>
+    </div>
+
+    <p class="payment-history-description">
+        View your parking violations and manage outstanding fees.
+    </p>
+
+    <div class="add-violation-container">
+        <button type="button"
+                id="addDemoViolationButton"
+                class="add-violation-button">
+            + Add Demo Violation
+        </button>
+
+        <p>For demonstration purposes only.</p>
+    </div>
+
+    <div id="violationsList" class="violations-list"></div>
+
+</section>
+
+
+
+
+
+        <footer class="dashboard-footer">
+            Smart Campus Parking System © 2026
+        </footer>
+
+    </main>
+
+
+    <script src="js/payment.js"></script>
+
+    <script src="js/notifications.js"></script>
+</body>
+</html>
