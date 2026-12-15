@@ -164,3 +164,13 @@ def send_student_expiry_email(plate_number, zone, student_email=None):
     except Exception as e:
         print(f"[EMAIL ERROR] Failed to send email to {student_email}: {e}")
         return False
+
+CAMERA_ZONE_MAP = {
+    "CAM-01": {"location_name": "Mosque Area", "zone_role": "Visitor"},
+    "CAM-02": {"location_name": "Desasiswa Harapan", "zone_role": "Student"},
+    "CAM-03": {"location_name": "School CS", "zone_role": "Staff"},
+}
+
+def get_zone_by_camera(camera_id):
+    """Return information on parking zones monitored by a specific camera_id."""
+    return CAMERA_ZONE_MAP.get(camera_id.upper())
