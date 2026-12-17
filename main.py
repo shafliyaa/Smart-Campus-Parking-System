@@ -2,6 +2,7 @@ from database import connect_db
 from enforcement.parking_rules import check_parking
 from enforcement.violations import record_violation, view_violations, update_violations, delete_violation
 from datetime import datetime, timedelta
+from parking_map_module import send_student_expiry_email
 import time 
 import threading
 
@@ -190,6 +191,9 @@ def enforce_grace_parking(plate_number):
     if result == "Expired":
         details = grace_periods[plate_number] #to retrieve details
         record_violation(plate_number, details["role"], details["zone"], "Unauthorized parking")
+        
+    if details["role"] == "Student":
+        send_student_expiry_email(plate_number, details["zone"])
 
         db = connect_db()
         cursor = db.cursor()

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Parking Enforcement</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
@@ -9,16 +11,43 @@
 
 <div class="container">
 
-    <!-- Sidebar -->
-    <div class="sidebar">
-        <h2>SMART CAMPUS PARKING SYSTEM</h2>
+        <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-icon">🚘</div>
+            <h2>SMART CAMPUS<br>PARKING SYSTEM</h2>
+            <p>Jabatan Keselamatan</p>
+        </div>
 
-        <a href="/">Dashboard</a>
-        <a href="/grace-periods">Grace Period Monitoring</a>
-        <a href="/violations">Violation Management</a>
-        <a href="/clamping">Clamping Management</a>
-    </div>
+        <div class="sidebar-menu">
+            <p class="menu-label">MAIN MENU</p>
 
+            <a href="/" class="active">
+                <span>▦</span> Dashboard
+            </a>
+
+            <a href="/occupancy">
+                <span>🅿</span> Parking Occupancy
+            </a>
+
+            <a href="/grace-periods">
+                <span>◷</span> Grace Period Monitoring
+            </a>
+
+            <a href="/violations">
+                <span>⚠</span> Violation Management
+            </a>
+
+            <a href="/clamping">
+                <span>🔒</span> Clamping Management
+            </a>
+        </div>
+
+        <div class="sidebar-footer">
+            <p>SMART CAMPUS PARKING</p>
+            <small>Security Administration</small>
+        </div>
+    </aside>
     <!-- Main Content -->
     <div class="main-content">
 
@@ -64,8 +93,15 @@
         </div>
 
     </div>
-
+    
+        <footer class="dashboard-footer">
+            Smart Campus Parking System · Jabatan Keselamatan
+        </footer>
 </div>
-
+<script>
+function toggleSidebar() {
+    document.getElementById("sidebar").classList.toggle("show");
+}
+</script>
 </body>
 </html>
