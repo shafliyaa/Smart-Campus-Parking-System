@@ -1,6 +1,7 @@
-import cv2
+
 import easyocr
-import re
+
+from computer_vision.synthetic_format import validate_synthetic_format
 
 reader = easyocr.Reader(['en'], gpu=False)
 
@@ -16,11 +17,11 @@ def recognize_camera_text(frame):
 
     for result in results:
 
-        text = result[1].strip()
+        text = result[1].strip().upper()
         confidence = float(result[2])
 
-        # Accept alphabetic words only
-        if re.fullmatch(r"[A-Za-z ]+", text):
+        # Accept fabricated SCPS demonstration IDs only
+        if validate_synthetic_format(text):
 
             detected_text.append({
                 "text": text,
