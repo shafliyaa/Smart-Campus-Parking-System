@@ -1,0 +1,199 @@
+
+/* ==================================
+   SCPS VEHICLE REGISTRATION DESIGN
+================================== */
+
+/* PAGE BACKGROUND */
+
+.dashboard-body {
+    background-color: #f3f6fc;
+    padding: 35px 4%;
+    min-height: 100vh;
+    box-sizing: border-box;
+}
+
+/* TOP HEADER */
+
+.dashboard-header {
+    background: #1e40af;
+    color: white;
+    padding: 20px 5%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    border-radius: 12px 12px 0 0;
+}
+
+.dashboard-header h2 {
+    margin: 0;
+    color: white;
+}
+
+.dashboard-header a {
+    color: white;
+    text-decoration: none;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.15);
+    padding: 10px 16px;
+    border-radius: 8px;
+    transition: 0.3s;
+}
+
+.dashboard-header a:hover {
+    background: rgba(255, 255, 255, 0.28);
+}
+
+/* WELCOME BANNER */
+
+.dashboard-body .dashboard-welcome {
+    background: linear-gradient(135deg, #1e40af, #2563eb);
+    color: white;
+    padding: 30px;
+    border-radius: 0 0 14px 14px;
+    margin-bottom: 30px;
+}
+
+.dashboard-body .dashboard-welcome h1 {
+    color: white;
+    margin-top: 0;
+    font-size: 28px;
+}
+
+.dashboard-body .dashboard-welcome p {
+    color: white;
+    margin-bottom: 0;
+}
+
+/* REGISTRATION SECTION */
+
+.dashboard-body .dashboard-section {
+    max-width: 1050px;
+    margin: 0 auto;
+}
+
+.dashboard-body .dashboard-section h2 {
+    color: #1e293b;
+    margin-bottom: 20px;
+}
+
+/* FORM CARD */
+
+#vehicleForm {
+    background: white;
+    padding: 35px;
+    border-radius: 14px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr) 150px minmax(0, 1fr);
+    gap: 18px 15px;
+    align-items: center;
+}
+
+/* FORM LABELS */
+
+#vehicleForm label {
+    color: #334155;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+/* INPUTS AND SELECT */
+
+#vehicleForm input,
+#vehicleForm select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 13px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    font-size: 14px;
+    color: #334155;
+    outline: none;
+    transition: 0.2s;
+}
+
+#vehicleForm input:focus,
+#vehicleForm select:focus {
+    border-color: #2563eb;
+    background: white;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* REGISTER BUTTON */
+
+#vehicleForm button {
+    grid-column: 1 / -1;
+    justify-self: start;
+    background: #1e40af;
+    color: white;
+    border: none;
+    padding: 14px 28px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+#vehicleForm button:hover {
+    background: #1d4ed8;
+    transform: translateY(-2px);
+}
+
+/* SUCCESS / ERROR MESSAGE */
+
+#vehicleMessage {
+    grid-column: 1 / -1;
+    font-weight: 600;
+    margin: 0;
+}
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 850px) {
+
+    #vehicleForm {
+        grid-template-columns: 130px minmax(0, 1fr);
+    }
+
+    #vehicleForm button,
+    #vehicleMessage {
+        grid-column: 1 / -1;
+    }
+
+}
+
+@media (max-width: 500px) {
+
+    .dashboard-body {
+        padding: 18px 12px;
+    }
+
+    .dashboard-body .dashboard-welcome {
+        padding: 22px;
+    }
+
+    #vehicleForm {
+        padding: 22px;
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    #vehicleForm label,
+    #vehicleForm input,
+    #vehicleForm select,
+    #vehicleForm button,
+    #vehicleMessage {
+        grid-column: 1;
+    }
+
+    #vehicleForm button {
+        width: 100%;
+    }
+
+}

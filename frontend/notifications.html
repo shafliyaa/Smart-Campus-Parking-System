@@ -1,0 +1,161 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SCPS - Notifications</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dashboard-body notifications-page">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="sidebar-logo">
+            <span>🚗</span>
+            <h2>SCPS</h2>
+        </div>
+
+        <p class="menu-heading">MAIN MENU</p>
+
+        <a href="dashboard.html" class="menu-link">
+            🏠 Dashboard
+        </a>
+
+        <a href="parking-map.html" class="menu-link">
+            🅿️ Parking Map
+        </a>
+
+        <a href="notifications.html" class="menu-link active">
+            🔔 Notifications
+        </a>
+
+        <a href="profile.html" class="menu-link">
+            👤 My Profile
+        </a>
+
+        <div class="sidebar-bottom">
+            <a href="login.html" class="menu-link logout-link">
+                ↪ Logout
+            </a>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard-content">
+
+        <!-- HEADER -->
+        <header class="dashboard-topbar">
+
+            <div>
+                <h2>Notifications</h2>
+                <p>Parking violation alerts and reminders</p>
+            </div>
+
+            <div class="user-info">
+                <div class="user-avatar">S</div>
+
+                <div>
+                    <strong>Student User</strong>
+                    <p>Student</p>
+                </div>
+            </div>
+
+        </header>
+
+
+        <!-- PAGE INTRODUCTION -->
+        <section class="dashboard-welcome">
+
+            <div>
+                <h1>Parking Notifications 🔔</h1>
+
+                <p>
+                    Stay informed about unauthorised parking
+                    in Staff Parking areas.
+                </p>
+            </div>
+
+            <div class="welcome-icon">
+                🔔
+            </div>
+
+        </section>
+
+
+        <!-- NOTIFICATION HISTORY -->
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+                <h2>Notification History</h2>
+                <span class="sample-label">Demo Mode</span>
+            </div>
+
+            <p class="payment-history-description">
+                View your parking alerts, reminders and payment notifications.
+            </p>
+
+            <!-- NOTIFICATION FILTERS -->
+            <div class="notification-filters">
+
+                <button type="button"
+                    class="notification-filter active"
+                    data-filter="all">
+                    All
+                </button>
+
+                <button type="button"
+                    class="notification-filter"
+                    data-filter="violation">
+                    Violations
+                </button>
+
+                <button type="button"
+                    class="notification-filter"
+                    data-filter="payment">
+                    Payments
+                </button>
+
+                <button type="button"
+                    class="notification-filter"
+                    data-filter="resolved">
+                    Resolved
+                </button>
+
+            </div>
+
+            <!-- DYNAMIC NOTIFICATION LIST -->
+            <div id="notificationList"
+                class="violation-notifications-list">
+            </div>
+
+        </section>
+
+
+        <!-- SAMPLE DATA NOTE -->
+        <p class="map-data-note">
+            ⚠️ Sample notifications. Automatic alerts will be
+            connected to the parking detection system later.
+        </p>
+
+
+        <!-- FOOTER -->
+        <footer class="dashboard-footer">
+            Smart Campus Parking System (SCPS) © 2026
+        </footer>
+
+    </main>
+
+
+    <!-- NOTIFICATION JAVASCRIPT -->
+    <script src="js/notifications.js"></script>
+
+</body>
+</html>
