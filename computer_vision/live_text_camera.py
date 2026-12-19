@@ -1,6 +1,7 @@
 
 import cv2
-
+from computer_vision.demo_vehicle_lookup import classify_demo_vehicle
+from computer_vision.synthetic_format import validate_synthetic_format
 from computer_vision.live_text_ocr import recognize_camera_text
 from computer_vision.live_text_database import save_live_text
 
@@ -48,8 +49,11 @@ def run_live_text_camera(camera_index=0):
                     text = result["text"].strip().upper()
                     confidence = result["confidence"]
 
-                    # Ignore low-confidence and very short text
-                    if confidence < 0.90 or len(text) < 3:
+                    # Only accept synthetic demonstration IDs
+                    if confidence < 0.90:
+                        continue
+
+                    if not validate_synthetic_format(text):
                         continue
 
                     # Require repeated recognition
@@ -60,21 +64,20 @@ def run_live_text_camera(camera_index=0):
                     if candidate_counts[text] >= 2 and text not in saved_texts:
 
                         try:
-                            record_id = save_live_text(
-                                text,
-                                confidence
-                            )
+                            record_id = save_live_text(text, confidence)
+
+                            vehicle_result = classify_demo_vehicle(text)
 
                             saved_texts.add(text)
 
-                            print(
-                                f"Saved: {text} | "
-                                f"Confidence: {confidence} | "
-                                f"Record ID: {record_id}"
-                            )
+                            print("\n===== SYNTHETIC VEHICLE IDENTIFICATION =====")
+                            print("Demo Vehicle ID:", vehicle_result["demo_vehicle_id"])
+                            print("Role:", vehicle_result["role"])
+                            print("Registered:", vehicle_result["registered"])
+                            print("OCR Record ID:", record_id)
 
                         except Exception as error:
-                            print("Database save failed:", error)
+                            print("Database integration failed:", error)
 
             # Display recognised demonstration text
             y_position = 35
