@@ -12,6 +12,28 @@ import secrets
 
 app = Flask(__name__)
 
+@app.route("/login")
+def login():
+    db = connect_db()
+    cursor = db.cursor()
+
+
+
+    cursor.close()
+    db.close()
+
+    return render_template(
+        "login.html",
+    )
+
+@app.route("/dashboard")
+def dashboard():
+
+
+
+
+    
+
 @app.route("/")
 def jkdashboard():
     db = connect_db()

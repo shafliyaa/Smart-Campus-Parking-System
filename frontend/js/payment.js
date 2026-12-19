@@ -140,14 +140,14 @@ document.addEventListener("DOMContentLoaded", function () {
             footer.appendChild(fee);
 
             if (violation.status === "unpaid") {
-
+                
                 const payButton = document.createElement("button");
                 payButton.className = "violation-pay-button";
                 payButton.textContent = "💳 Confirm Payment";
 
                 payButton.addEventListener("click", function () {
-
-                    const confirmed = confirm(
+                    window.location.href = "../templates/make_payment.html";
+                    /*const confirmed = confirm(
                         "Confirm your demonstration payment of RM " +
                         violation.fee.toFixed(2) + "?"
                     );
@@ -166,7 +166,7 @@ document.addEventListener("DOMContentLoaded", function () {
                         "Payment Successful!\n\n" +
                         "Violation: " + violation.id +
                         "\nAmount: RM " + violation.fee.toFixed(2)
-                    );
+                    );*/
                 });
 
                 footer.appendChild(payButton);
