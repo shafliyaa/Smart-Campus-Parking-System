@@ -276,8 +276,14 @@
             attribution: '&copy; OpenStreetMap contributors'
         }).addTo(map);
 
+        // Temporary: Get coordinates when clicking the map
+        map.on('click', function(e) {
+            console.log("Latitude:", e.latlng.lat);
+            console.log("Longitude:", e.latlng.lng);
+        });
+
         const zoneCoordinates = {
-            "Mosque Area": [5.3563, 100.3041],       // Masjid Al-Malik Khalid USM
+            "Mosque Area": [5.35428, 100.30213],       // Masjid Al-Malik Khalid USM
             "Desasiswa Harapan": [5.3547, 100.2994], // Desasiswa Fajar Harapan USM
             "School CS": [5.3551, 100.3016]          // School of Computer Sciences USM
         };

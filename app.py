@@ -13,6 +13,28 @@ import secrets
 
 app = Flask(__name__)
 
+@app.route("/login")
+def login():
+    db = connect_db()
+    cursor = db.cursor()
+
+
+
+    cursor.close()
+    db.close()
+
+    return render_template(
+        "login.html",
+    )
+
+@app.route("/dashboard")
+def dashboard():
+
+
+
+
+    
+
 @app.route("/frontend/<path:filename>")
 def serve_frontend(filename):
     return send_from_directory("frontend", filename)
