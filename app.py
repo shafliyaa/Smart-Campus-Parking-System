@@ -1,7 +1,8 @@
 from computer_vision.synthetic_format import validate_synthetic_format
 import json
 from pathlib import Path
-from flask import Flask, render_template, request, redirect, url_for, jsonify
+from flask import Flask, render_template, request, redirect, url_for, jsonify, send_from_directory
+from werkzeug.security import generate_password_hash, check_password_hash
 from main import enforce_parking, load_grace_periods, automatic_grace_monitor
 import threading
 from database import connect_db
@@ -33,6 +34,10 @@ def dashboard():
 
 
     
+
+@app.route("/frontend/<path:filename>")
+def serve_frontend(filename):
+    return send_from_directory("frontend", filename)
 
 @app.route("/")
 def jkdashboard():
@@ -829,6 +834,230 @@ def api_campus_map():
 def api_toggle_slot(slot_id):
     toggle_or_update_slot(slot_id)
     return jsonify({"status": "updated", "slot_id": slot_id})
+
+
+@app.route("/api/register", methods=["POST"])
+def api_register():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "status": "ERROR",
+            "message": "Invalid registration data."
+        }), 400
+
+    fullname = str(data.get("fullname", "")).strip()
+    email = str(data.get("email", "")).strip().lower()
+    password = str(data.get("password", ""))
+    role = str(data.get("role", "")).strip()
+    plate = str(data.get("plate", "")).strip().upper()
+    matric = str(data.get("matricNumber", "")).strip()
+    faculty = str(data.get("faculty", "")).strip()
+
+    # Validate required fields
+    if not all([fullname, email, password, role, plate, faculty]):
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please complete all required fields."
+        }), 400
+
+    if role not in ["Student", "Staff"]:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Invalid user role."
+        }), 400
+
+    if role == "Student" and not matric:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Matriculation number is required."
+        }), 400
+
+    if len(password) < 8:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Password must contain at least 8 characters."
+        }), 400
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor()
+
+        # Check duplicate email
+        cursor.execute(
+            "SELECT user_id FROM users WHERE email = %s",
+            (email,)
+        )
+
+        if cursor.fetchone():
+            return jsonify({
+                "status": "ERROR",
+                "message": "This email is already registered."
+            }), 409
+
+        # Check duplicate vehicle plate
+        cursor.execute(
+            "SELECT vehicle_id FROM vehicles WHERE plate_number = %s",
+            (plate,)
+        )
+
+        if cursor.fetchone():
+            return jsonify({
+                "status": "ERROR",
+                "message": "This vehicle plate is already registered."
+            }), 409
+
+        # Encrypt password
+        password_hash = generate_password_hash(password)
+
+        # Save user
+        cursor.execute("""
+            INSERT INTO users (
+                full_name,
+                email,
+                password_hash,
+                role,
+                matric_number,
+                faculty
+            )
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (
+            fullname,
+            email,
+            password_hash,
+            role,
+            matric if role == "Student" else None,
+            faculty
+        ))
+
+        user_id = cursor.lastrowid
+
+        # Save vehicle
+        cursor.execute("""
+            INSERT INTO vehicles (
+                user_id,
+                plate_number
+            )
+            VALUES (%s, %s)
+        """, (user_id, plate))
+
+        db.commit()
+
+        return jsonify({
+            "status": "SUCCESS",
+            "message": "Registration successful! You can now log in."
+        }), 201
+
+    except Exception:
+        if db is not None:
+            db.rollback()
+
+        app.logger.exception("Registration error.")
+
+        return jsonify({
+            "status": "ERROR",
+            "message": "Registration failed. Please try again."
+        }), 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if db is not None:
+            db.close()
+
+
+@app.route("/api/login", methods=["POST"])
+def api_login():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "status": "ERROR",
+            "message": "Invalid login data."
+        }), 400
+
+    email = str(data.get("email", "")).strip().lower()
+    password = str(data.get("password", ""))
+
+    if not email or not password:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please enter your email and password."
+        }), 400
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor()
+
+        cursor.execute("""
+            SELECT
+                u.user_id,
+                u.full_name,
+                u.email,
+                u.password_hash,
+                u.role,
+                u.matric_number,
+                u.faculty,
+                v.plate_number
+            FROM users u
+            LEFT JOIN vehicles v ON u.user_id = v.user_id
+            WHERE u.email = %s
+            LIMIT 1
+        """, (email,))
+
+        user = cursor.fetchone()
+
+        print("LOGIN EMAIL FOUND:", user is not None)
+
+        if user:
+            print("PASSWORD MATCH:", check_password_hash(user[3], password))
+
+        if not user or not check_password_hash(user[3], password):
+
+            return jsonify({
+                "status": "ERROR",
+                "message": "Incorrect email or password. Please try again."
+            }), 401
+
+        return jsonify({
+            "status": "SUCCESS",
+            "message": "Login successful!",
+            "user": {
+                "user_id": user[0],
+                "name": user[1],
+                "email": user[2],
+                "role": user[4],
+                "matricNumber": user[5],
+                "faculty": user[6],
+                "plate": user[7]
+            }
+        }), 200
+
+    except Exception:
+        app.logger.exception("Login error.")
+
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to connect to the database."
+        }), 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if db is not None:
+            db.close()
+
+
 
 if __name__ == "__main__":
 

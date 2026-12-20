@@ -1,20 +1,15 @@
 
 /* ==================================
    SCPS USER LOGIN
-   MULTIPLE ACCOUNT SUPPORT
-   FRONTEND DEMONSTRATION VERSION
+   TIDB DATABASE VERSION
 ================================== */
 
 const loginForm = document.getElementById("loginForm");
 const message = document.getElementById("message");
 
-
-loginForm.addEventListener("submit", function(event) {
+loginForm.addEventListener("submit", async function(event) {
 
     event.preventDefault();
-
-
-    // GET LOGIN DETAILS
 
     const email = document.getElementById("email")
         .value.trim().toLowerCase();
@@ -22,152 +17,94 @@ loginForm.addEventListener("submit", function(event) {
     const password =
         document.getElementById("password").value;
 
-
     /* ==================================
-       JK OFFICER LOGIN
+       TIDB DATABASE LOGIN
     ================================== */
-
-    if (
-        email === "jk@scps.com" &&
-        password === "JK123456"
-    ) {
-
-        message.textContent =
-            "JK Officer login successful! Redirecting...";
-
-        message.style.color = "green";
-
-        sessionStorage.setItem(
-            "scpsJKAuthenticated",
-            "true"
-        );
-
-        setTimeout(function() {
-
-            window.location.href = "jk-dashboard.html";
-
-        }, 1000);
-
-        return;
-    }
-
-
-    /* ==================================
-       RETRIEVE ALL REGISTERED ACCOUNTS
-    ================================== */
-
-    let users = [];
 
     try {
 
-        users = JSON.parse(
-            localStorage.getItem("scpsUsers") || "[]"
-        );
+        const response = await fetch("/api/login", {
 
-        if (!Array.isArray(users)) {
-            users = [];
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                email: email,
+                password: password
+            })
+
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.status !== "SUCCESS") {
+
+            message.textContent =
+                result.message || "Incorrect email or password.";
+
+            message.style.color = "red";
+
+            return;
         }
 
-    } catch (error) {
+        /* ==================================
+           SAVE LOGGED-IN USER
+        ================================== */
 
-        users = [];
+        const user = result.user;
 
-    }
+        localStorage.setItem(
+            "scpsUser",
+            JSON.stringify(user)
+        );
 
+        message.textContent =
+            "Login successful! Welcome, " + user.name + "!";
 
-    /* ==================================
-       SUPPORT OLD SINGLE ACCOUNT
-    ================================== */
+        message.style.color = "green";
 
-    const oldUser = localStorage.getItem("scpsUser");
+        /* ==================================
+           REDIRECT BASED ON DATABASE ROLE
+        ================================== */
 
-    if (oldUser) {
-
-        try {
-
-            const previousUser = JSON.parse(oldUser);
+        setTimeout(function() {
 
             if (
-                previousUser &&
-                previousUser.email &&
-                !users.some(function(user) {
-
-                    return user.email &&
-                        user.email.toLowerCase() ===
-                        previousUser.email.toLowerCase();
-
-                })
+                user.role &&
+                user.role.trim().toLowerCase() === "admin"
             ) {
 
-                users.push(previousUser);
-
-                localStorage.setItem(
-                    "scpsUsers",
-                    JSON.stringify(users)
+                sessionStorage.setItem(
+                    "scpsJKAuthenticated",
+                    "true"
                 );
+
+                window.location.href = "jk-dashboard.html";
+
+            } else {
+
+                sessionStorage.removeItem("scpsJKAuthenticated");
+
+                window.location.href = "dashboard.html";
 
             }
 
-        } catch (error) {
+        }, 1000);
 
-            console.log("Unable to retrieve previous account.");
+    } catch (error) {
 
-        }
-
-    }
-
-
-    /* ==================================
-       FIND MATCHING USER ACCOUNT
-    ================================== */
-
-    const matchedUser = users.find(function(user) {
-
-        return user.email &&
-            user.email.trim().toLowerCase() === email &&
-            user.password === password;
-
-    });
-
-
-    // LOGIN FAILED
-
-    if (!matchedUser) {
+        console.error("Login error:", error);
 
         message.textContent =
-            "Incorrect email or password. Please try again.";
+            "Unable to connect to the server. Please try again.";
 
         message.style.color = "red";
 
-        return;
     }
-
-
-    /* ==================================
-       LOGIN SUCCESSFUL
-    ================================== */
-
-    localStorage.setItem(
-        "scpsUser",
-        JSON.stringify(matchedUser)
-    );
-
-    message.textContent =
-        "Login successful! Welcome, " +
-        matchedUser.name + "!";
-
-    message.style.color = "green";
-
-
-    // REDIRECT TO USER DASHBOARD
-
-    setTimeout(function() {
-
-        window.location.href = "dashboard.html";
-
-    }, 1000);
 
 });
 
-
-console.log("SCPS Multiple Account Login Loaded Successfully");
+console.log("SCPS TiDB Login Loaded Successfully");
