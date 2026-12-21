@@ -12,7 +12,7 @@ import secrets
 
 app = Flask(__name__)
 
-@app.route("/login")
+'''@app.route("/login")
 def login():
     db = connect_db()
     cursor = db.cursor()
@@ -27,12 +27,14 @@ def login():
     )
 
 @app.route("/dashboard")
-def dashboard():
+def dashboard():'''
 
 
 
 
-    
+
+
+
 
 @app.route("/")
 def jkdashboard():
