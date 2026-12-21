@@ -1,8 +1,7 @@
 
 /* ==================================
    SCPS USER REGISTRATION
-   MULTIPLE ACCOUNT SUPPORT
-   FRONTEND DEMONSTRATION VERSION
+   FLASK + TiDB DATABASE VERSION
 ================================== */
 
 const registerForm = document.getElementById("registerForm");
@@ -14,248 +13,120 @@ const studentFields = document.getElementById("studentFields");
 const matricInput = document.getElementById("matricNumber");
 const facultyInput = document.getElementById("faculty");
 
-
 /* SHOW FIELDS BASED ON USER ROLE */
 
 roleInput.addEventListener("change", function() {
 
     if (roleInput.value === "Student") {
-
         studentFields.hidden = false;
         matricInput.required = true;
-
     } else {
-
         studentFields.hidden = true;
         matricInput.required = false;
         matricInput.value = "";
-
     }
 
     facultyInput.required =
         roleInput.value === "Student" ||
         roleInput.value === "Staff";
-
 });
 
 
 /* REGISTER USER */
 
-registerForm.addEventListener("submit", function(event) {
+registerForm.addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
-
-    // GET FORM VALUES
-
-    const fullname =
-        document.getElementById("fullname").value.trim();
-
-    const email =
-        document.getElementById("email").value.trim();
-
-    const password =
-        document.getElementById("password").value;
-
-    const confirmPassword =
-        document.getElementById("confirmPassword").value;
-
+    const fullname = document.getElementById("fullname").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    const confirmPassword = document.getElementById("confirmPassword").value;
     const role = roleInput.value;
-
-    const plate =
-        document.getElementById("plate").value.trim().toUpperCase();
-
+    const plate = document.getElementById("plate").value.trim().toUpperCase();
     const matricNumber = matricInput.value.trim();
-
     const faculty = facultyInput.value.trim();
 
-
-    // CHECK PASSWORD
+    /* CHECK PASSWORD */
 
     if (password !== confirmPassword) {
-
         message.textContent = "Passwords do not match!";
         message.style.color = "red";
-
         return;
     }
-
 
     if (password.length < 8) {
-
-        message.textContent =
-            "Password must contain at least 8 characters.";
-
+        message.textContent = "Password must contain at least 8 characters.";
         message.style.color = "red";
-
         return;
     }
-
-
-    // CHECK STUDENT INFORMATION
 
     if (role === "Student" && !matricNumber) {
-
-        message.textContent =
-            "Please enter your matriculation number.";
-
+        message.textContent = "Please enter your matriculation number.";
         message.style.color = "red";
-
         return;
     }
-
-
-    // CHECK FACULTY
 
     if (!faculty) {
-
-        message.textContent =
-            "Please enter your school/faculty.";
-
+        message.textContent = "Please enter your school/faculty.";
         message.style.color = "red";
-
         return;
     }
 
+    /* SEND REGISTRATION DATA TO FLASK */
 
-    /* ==================================
-       RETRIEVE EXISTING USER ACCOUNTS
-    ================================== */
-
-    let users = [];
+    message.textContent = "Registering your account...";
+    message.style.color = "blue";
 
     try {
 
-        users = JSON.parse(
-            localStorage.getItem("scpsUsers") || "[]"
-        );
+        const response = await fetch("/api/register", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                fullname: fullname,
+                email: email,
+                password: password,
+                role: role,
+                plate: plate,
+                matricNumber: matricNumber,
+                faculty: faculty
+            })
+        });
 
-        if (!Array.isArray(users)) {
-            users = [];
+        const result = await response.json();
+
+        if (!response.ok) {
+            message.textContent = result.message || "Registration failed.";
+            message.style.color = "red";
+            return;
         }
+
+        message.textContent = result.message;
+        message.style.color = "green";
+
+        registerForm.reset();
+
+        studentFields.hidden = true;
+        matricInput.required = false;
+        facultyInput.required = false;
+
+        setTimeout(function() {
+            window.location.href = "login.html";
+        }, 1500);
 
     } catch (error) {
 
-        users = [];
-
-    }
-
-
-    // MIGRATE PREVIOUS SINGLE ACCOUNT IF NECESSARY
-
-    const oldUser = localStorage.getItem("scpsUser");
-
-    if (oldUser) {
-
-        try {
-
-            const previousUser = JSON.parse(oldUser);
-
-            if (
-                previousUser &&
-                previousUser.email &&
-                !users.some(function(item) {
-                    return item.email.toLowerCase() ===
-                        previousUser.email.toLowerCase();
-                })
-            ) {
-
-                users.push(previousUser);
-
-            }
-
-        } catch (error) {
-
-            console.log("Previous account could not be migrated.");
-
-        }
-
-    }
-
-
-    /* ==================================
-       CHECK DUPLICATE EMAIL
-    ================================== */
-
-    const emailExists = users.some(function(user) {
-
-        return user.email &&
-            user.email.toLowerCase() === email.toLowerCase();
-
-    });
-
-    if (emailExists) {
+        console.error("Registration error:", error);
 
         message.textContent =
-            "This email is already registered. Please log in instead.";
+            "Unable to connect to the server. Please try again.";
 
         message.style.color = "red";
-
-        return;
     }
-
-
-    /* ==================================
-       CREATE NEW USER
-    ================================== */
-
-    const user = {
-
-        name: fullname,
-        email: email,
-        password: password,
-        role: role,
-        plate: plate,
-
-        matricNumber: role === "Student"
-            ? matricNumber
-            : "Not applicable",
-
-        faculty: faculty
-
-    };
-
-
-    /* ==================================
-       SAVE MULTIPLE USER ACCOUNTS
-    ================================== */
-
-    users.push(user);
-
-    localStorage.setItem(
-        "scpsUsers",
-        JSON.stringify(users)
-    );
-
-
-    // SET CURRENT LOGGED-IN USER
-
-    localStorage.setItem(
-        "scpsUser",
-        JSON.stringify(user)
-    );
-
-
-    // SUCCESS MESSAGE
-
-    message.textContent =
-        "Registration successful! Welcome, " + fullname + "!";
-
-    message.style.color = "green";
-
-
-    // REDIRECT TO DASHBOARD
-
-    setTimeout(function() {
-
-        window.location.href = "dashboard.html";
-
-    }, 1000);
-
-
-    console.log("Registered User:", user);
-    console.log("Total Registered Accounts:", users.length);
 
 });
 
-console.log("SCPS Multiple Account Registration Loaded Successfully");
+console.log("SCPS TiDB Registration Loaded Successfully");
