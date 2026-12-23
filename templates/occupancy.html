@@ -1,125 +1,282 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Parking Occupancy Dashboard</title>
+    <title>Parking Occupancy</title>
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f6f9;
-            margin: 0;
-            padding: 30px;
-        }
-
-        .container {
-            max-width: 800px;
-            margin: auto;
-            background: white;
-            padding: 25px;
-            border-radius: 10px;
-        }
-
-        h1 {
-            color: #1a237e;
-        }
-
-        .stat {
-            background: #f4f6f9;
-            padding: 15px;
-            margin: 10px 0;
-            border-radius: 8px;
-        }
-
-        .value {
-            font-size: 24px;
-            font-weight: bold;
-            color: #1a237e;
-        }
-    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 
-<body>
-    <div class="container">
-        <h1>Smart Campus Parking Occupancy</h1>
+<body class="clamping-page">
+
+<div class="container">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-icon">🚘</div>
+            <h2>SMART CAMPUS<br>PARKING SYSTEM</h2>
+            <p>Jabatan Keselamatan</p>
+        </div>
+
+        <div class="sidebar-menu">
+            <p class="menu-label">MAIN MENU</p>
+
+            <a href="/jkdashboard"><span>▦</span> Dashboard</a>
+            <a href="/occupancy" class="active"><span>🅿</span> Parking Occupancy</a>
+            <a href="/grace-periods"><span>◷</span> Grace Period Monitoring</a>
+            <a href="/violations"><span>⚠</span> Violation Management</a>
+            <a href="/clamping"><span>🔒</span> Clamping Management</a>
+        </div>
+
+        <div class="sidebar-footer">
+            <p>SMART CAMPUS PARKING</p>
+            <small>Security Administration</small>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content clamping-content">
+
+        <button class="mobile-menu-btn" onclick="toggleSidebar()">
+            ☰ Menu
+        </button>
+
+        <!-- Header -->
+        <header class="clamping-header">
+            <div>
+                <p class="clamping-breadcrumb">
+                    JABATAN KESELAMATAN / OPERATIONS
+                </p>
+
+                <h1>Parking Occupancy</h1>
+
+                <p class="clamping-subtitle">
+                    Monitor parking availability, occupied spaces and vehicle distribution across campus.
+                </p>
+            </div>
+
+            <div class="clamping-live">
+                <span class="clamping-live-dot"></span>
+                Live Parking Monitoring
+            </div>
+        </header>
 
         {% if error_message %}
-            <p>{{ error_message }}</p>
+
+            <section class="clamping-panel">
+                <div class="clamping-empty">
+                    <span>⚠</span>
+                    <strong>Unable to Load Occupancy Data</strong>
+                    <p>{{ error_message }}</p>
+                </div>
+            </section>
 
         {% elif report %}
-            <div class="stat">
-                Total Parking Slots
-                <div class="value">{{ report.total_slots }}</div>
-            </div>
 
-            <div class="stat">
-                Occupied Slots
-                <div class="value">{{ report.occupied_slots }}</div>
-            </div>
+            <!-- Overview Cards -->
+            <section class="clamping-summary">
 
-            <div class="stat">
-                Available Slots
-                <div class="value">{{ report.available_slots }}</div>
-            </div>
+                <div class="clamping-stat pending-card">
+                    <div class="clamping-stat-top">
+                        <span>Total Parking Slots</span>
+                        <span class="clamping-stat-icon">🅿</span>
+                    </div>
 
-            <div class="stat">
-                Occupancy Rate
-                <div class="value">{{ report.occupancy_percentage }}%</div>
-            </div>
-
-            <h2>Anonymous Vehicle Counts</h2>
-
-            {% for category, count in report.vehicle_counts.items() %}
-                <div class="stat">
-                    {{ category | title }}
-                    <div class="value">{{ count }}</div>
+                    <h2>{{ report.total_slots }}</h2>
+                    <p>Total available parking capacity</p>
                 </div>
-            {% endfor %}
 
-            <p>
-                Last Updated: {{ report.generated_at }}
-            </p>
+                <div class="clamping-stat active-card">
+                    <div class="clamping-stat-top">
+                        <span>Occupied Slots</span>
+                        <span class="clamping-stat-icon">🚘</span>
+                    </div>
 
-            <hr>
+                    <h2>{{ report.occupied_slots }}</h2>
+                    <p>Currently occupied parking spaces</p>
+                </div>
 
-            <h2>Occupancy History</h2>
+                <div class="clamping-stat released-card">
+                    <div class="clamping-stat-top">
+                        <span>Available Slots</span>
+                        <span class="clamping-stat-icon">✓</span>
+                    </div>
 
-            {% if history %}
-                <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
-                    <thead>
-                        <tr style="background: #1a237e; color: white;">
-                            <th style="padding: 12px;">Report ID</th>
-                            <th style="padding: 12px;">Total Slots</th>
-                            <th style="padding: 12px;">Occupied</th>
-                            <th style="padding: 12px;">Available</th>
-                            <th style="padding: 12px;">Occupancy Rate</th>
-                            <th style="padding: 12px;">Generated At</th>
-                        </tr>
-                    </thead>
+                    <h2>{{ report.available_slots }}</h2>
+                    <p>Remaining parking spaces</p>
+                </div>
 
-                    <tbody>
-                        {% for item in history %}
-                            <tr style="text-align: center; border-bottom: 1px solid #ddd;">
-                                <td style="padding: 10px;">{{ item.report_id }}</td>
-                                <td style="padding: 10px;">{{ item.total_slots }}</td>
-                                <td style="padding: 10px;">{{ item.occupied_slots }}</td>
-                                <td style="padding: 10px;">{{ item.available_slots }}</td>
-                                <td style="padding: 10px;">{{ item.occupancy_percentage }}%</td>
-                                <td style="padding: 10px;">{{ item.generated_at }}</td>
+            </section>
+
+            <!-- Occupancy Rate -->
+            <section class="clamping-panel">
+
+                <div class="clamping-section-heading">
+                    <div>
+                        <div class="clamping-title-line">
+                            <span class="section-indicator active-indicator"></span>
+                            <h2>Parking Occupancy Rate</h2>
+                        </div>
+
+                        <p>Current percentage of occupied parking spaces.</p>
+                    </div>
+
+                    <span class="clamping-count active-count">
+                        {{ report.occupancy_percentage }}% Occupied
+                    </span>
+                </div>
+
+                <div class="progress-bar"
+                    style="--occupancy: {{ report.occupancy_percentage }}%;">
+                </div>
+
+                <p style="color: #718096; font-size: 13px; margin-top: 15px;">
+                    Last Updated: {{ report.generated_at }}
+                </p>
+
+            </section>
+
+            <!-- Anonymous Vehicle Counts -->
+            <section class="clamping-panel">
+
+                <div class="clamping-section-heading">
+                    <div>
+                        <div class="clamping-title-line">
+                            <span class="section-indicator pending-indicator"></span>
+                            <h2>Anonymous Vehicle Counts</h2>
+                        </div>
+
+                        <p>Distribution of vehicles currently recorded in the parking system.</p>
+                    </div>
+                </div>
+
+                <section class="clamping-summary" style="margin-top: 20px;">
+
+                    {% for category, count in report.vehicle_counts.items() %}
+
+                    <div class="clamping-stat pending-card">
+                        <div class="clamping-stat-top">
+                            <span>{{ category | title }}</span>
+                            <span class="clamping-stat-icon">🚗</span>
+                        </div>
+
+                        <h2>{{ count }}</h2>
+                        <p>Recorded vehicles</p>
+                    </div>
+
+                    {% endfor %}
+
+                </section>
+
+            </section>
+
+            <!-- Occupancy History -->
+            <section class="clamping-panel">
+
+                <div class="clamping-section-heading">
+                    <div>
+                        <div class="clamping-title-line">
+                            <span class="section-indicator released-indicator"></span>
+                            <h2>Occupancy History</h2>
+                        </div>
+
+                        <p>Historical records of parking occupancy reports.</p>
+                    </div>
+
+                    <span class="clamping-count released-count">
+                        {{ history | length }} Reports
+                    </span>
+                </div>
+
+                {% if history %}
+
+                <div class="clamping-table-wrapper">
+
+                    <table class="clamping-table">
+
+                        <thead>
+                            <tr>
+                                <th>Report ID</th>
+                                <th>Total Slots</th>
+                                <th>Occupied</th>
+                                <th>Available</th>
+                                <th>Occupancy Rate</th>
+                                <th>Generated At</th>
                             </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            {% else %}
-                <p>No occupancy history available.</p>
-            {% endif %}
+                        </thead>
 
+                        <tbody>
+
+                            {% for item in history %}
+
+                            <tr>
+                                <td class="clamping-plate">
+                                    {{ item.report_id }}
+                                </td>
+
+                                <td>{{ item.total_slots }}</td>
+
+                                <td>{{ item.occupied_slots }}</td>
+
+                                <td>{{ item.available_slots }}</td>
+
+                                <td>
+                                    <span class="clamping-status active-count">
+                                        {{ item.occupancy_percentage }}%
+                                    </span>
+                                </td>
+
+                                <td>{{ item.generated_at }}</td>
+                            </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                {% else %}
+
+                <div class="clamping-empty">
+                    <span>◷</span>
+                    <strong>No occupancy history available</strong>
+                    <p>Previous parking occupancy reports will appear here.</p>
+                </div>
+
+                {% endif %}
+
+            </section>
 
         {% else %}
-            <p>No occupancy data available.</p>
+
+            <section class="clamping-panel">
+                <div class="clamping-empty">
+                    <span>🅿</span>
+                    <strong>No occupancy data available</strong>
+                    <p>Parking occupancy information is currently unavailable.</p>
+                </div>
+            </section>
+
         {% endif %}
-    </div>
+
+        <!-- Footer -->
+        <footer class="clamping-footer">
+            Smart Campus Parking System · Jabatan Keselamatan
+        </footer>
+
+    </main>
+
+</div>
+
+<script>
+    function toggleSidebar() {
+        document.querySelector(".sidebar").classList.toggle("show");
+    }
+</script>
+
 </body>
 </html>

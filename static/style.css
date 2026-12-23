@@ -2786,3 +2786,10 @@ textarea {
         padding: 16px;
     }
 }
+
+.progress-bar {
+    width: var(--occupancy);
+    height: 10px;
+    background-color: #4CAF50;
+    border-radius: 10px;
+}
