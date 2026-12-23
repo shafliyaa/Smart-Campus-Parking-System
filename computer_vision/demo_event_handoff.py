@@ -1,7 +1,7 @@
 from computer_vision.demo_vehicle_lookup import classify_demo_vehicle
 from computer_vision.demo_parking_zone import get_parking_zone
 
-def prepare_demo_event(demo_vehicle_id, role, parking_zone):
+def prepare_demo_event(demo_vehicle_id, role, parking_zone, parking_location):
     """
     Prepare a synthetic parking event for Person 3.
     """
@@ -21,9 +21,10 @@ def prepare_demo_event(demo_vehicle_id, role, parking_zone):
         raise ValueError("Invalid parking zone.")
 
     return {
-        "demo_vehicle_id": demo_vehicle_id.strip().upper(),
+        "demo_vehicle_id": demo_vehicle_id,
         "role": role,
-        "parking_zone": parking_zone.strip()
+        "parking_zone": parking_zone,
+        "parking_location": parking_location
     }
 
 def generate_demo_event(demo_vehicle_id, slot_id):
@@ -42,5 +43,6 @@ def generate_demo_event(demo_vehicle_id, slot_id):
     return prepare_demo_event(
         vehicle["demo_vehicle_id"],
         vehicle["role"],
+        zone["zone_role"],
         zone["location_name"]
     )

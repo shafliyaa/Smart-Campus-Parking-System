@@ -17,3 +17,9 @@ venv/
 # IDE settings
 .vscode/
 .idea/
+
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
