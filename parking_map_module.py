@@ -174,3 +174,69 @@ CAMERA_ZONE_MAP = {
 def get_zone_by_camera(camera_id):
     """Return information on parking zones monitored by a specific camera_id."""
     return CAMERA_ZONE_MAP.get(camera_id.upper())
+
+
+# Computer vision parking region to existing database slot mapping
+CAMERA_BAY_SLOT_MAP = {
+    "BAY-01": "MSJ-01",
+    "BAY-02": "MSJ-02",
+    "BAY-03": "MSJ-03",
+    "BAY-04": "MSJ-04"
+}
+
+
+def update_camera_occupancy(occupancy):
+    """
+    Update existing parking slot statuses using computer vision results.
+
+    Only updates status. Existing plate numbers and other fields
+    remain unchanged.
+    """
+
+    db = connect_db()
+    cursor = db.cursor()
+
+    updated_slots = []
+
+    try:
+        for bay_id, slot_id in CAMERA_BAY_SLOT_MAP.items():
+
+            status = occupancy.get(bay_id)
+
+            # Ignore missing or invalid detection results
+            if status not in ("Available", "Occupied"):
+                continue
+
+            cursor.execute("""
+                UPDATE campus_parking_slots
+                SET status = %s
+                WHERE slot_id = %s
+                  AND location_name = 'Mosque Area'
+            """, (status, slot_id))
+
+            if cursor.rowcount > 0:
+                updated_slots.append({
+                    "bay_id": bay_id,
+                    "slot_id": slot_id,
+                    "status": status
+                })
+
+        db.commit()
+
+        print("\n===== DATABASE PARKING UPDATE =====")
+
+        for slot in updated_slots:
+            print(
+                f"{slot['bay_id']} -> "
+                f"{slot['slot_id']}: {slot['status']}"
+            )
+
+        return updated_slots
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        cursor.close()
+        db.close()

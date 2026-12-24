@@ -1,0 +1,289 @@
+
+from database import connect_db
+
+
+GRACE_PERIOD_MINUTES = 10
+FINAL_WARNING_MINUTES = 8
+
+def lock_registered_vehicle(cursor, plate_number):
+    """
+    Lock the registered vehicle row to serialize
+    enforcement operations for the same plate.
+    """
+
+    cursor.execute("""
+        SELECT vehicle_id
+        FROM vehicles
+        WHERE plate_number = %s
+        FOR UPDATE
+    """, (plate_number,))
+
+    return cursor.fetchone()
+
+def start_grace_period(
+    plate_number,
+    user_role,
+    parking_zone,
+    parking_location
+):
+    """Start a grace period without resetting an existing timer."""
+
+    if not isinstance(plate_number, str) or not plate_number.strip():
+        raise ValueError("Invalid plate number.")
+
+    if user_role not in ("Student", "Staff"):
+        raise ValueError("Unsupported registered user role.")
+
+    if not all(
+        isinstance(value, str) and value.strip()
+        for value in (parking_zone, parking_location)
+    ):
+        raise ValueError("Invalid parking information.")
+
+    plate_number = plate_number.strip().upper()
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        db.start_transaction()
+        cursor = db.cursor(dictionary=True)
+
+        # Lock the registered vehicle first.
+        vehicle = lock_registered_vehicle(
+            cursor,
+            plate_number
+        )
+
+        if vehicle is None:
+            db.commit()
+            return "VEHICLE_NOT_REGISTERED"
+        
+        # Do not start another grace period if enforcement
+        # is already pending for this vehicle in this zone.
+        cursor.execute("""
+            SELECT violation_id
+            FROM parking_violations
+            WHERE plate_number = %s
+              AND parking_zone = %s
+              AND violation_status = 'Pending'
+            LIMIT 1
+            FOR UPDATE
+        """, (plate_number, parking_zone))
+
+        if cursor.fetchone():
+            db.commit()
+            return "ENFORCEMENT_ALREADY_PENDING"
+
+        # Check existing pending enforcement.
+        cursor.execute("""
+            SELECT plate_number
+            FROM grace_periods
+            WHERE plate_number = %s
+            FOR UPDATE
+        """, (plate_number,))
+
+        if cursor.fetchone():
+            db.commit()
+            return "GRACE_PERIOD_ALREADY_ACTIVE"
+
+        cursor.execute("""
+            INSERT INTO grace_periods (
+                plate_number,
+                user_role,
+                parking_zone,
+                start_time,
+                final_warning_sent,
+                parking_location
+            )
+            VALUES (%s, %s, %s, NOW(), 0, %s)
+        """, (
+            plate_number,
+            user_role,
+            parking_zone,
+            parking_location
+        ))
+
+        db.commit()
+        return "GRACE_PERIOD_STARTED"
+
+    except Exception:
+        if db is not None:
+            db.rollback()
+        raise
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if db is not None:
+            db.close()
+
+
+def monitor_grace_period(plate_number, vehicle_present):
+    """
+    Monitor grace period and record one Pending violation at expiry.
+
+    Returns:
+        NO_ACTIVE_GRACE_PERIOD
+        DEPARTURE_DETECTED
+        ACTIVE
+        FINAL_WARNING
+        ENFORCEMENT_ALREADY_PENDING
+        VIOLATION_RECORDED
+
+    Fine calculation and clamping are not performed here.
+    """
+
+    if not isinstance(plate_number, str) or not plate_number.strip():
+        raise ValueError("Invalid plate number.")
+
+    if not isinstance(vehicle_present, bool):
+        raise ValueError("Invalid vehicle presence status.")
+
+    plate_number = plate_number.strip().upper()
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        db.start_transaction()
+        cursor = db.cursor(dictionary=True)
+
+        # Lock the registered vehicle first.
+        vehicle = lock_registered_vehicle(
+            cursor,
+            plate_number
+        )
+
+        if vehicle is None:
+            db.commit()
+            return "VEHICLE_NOT_REGISTERED"
+
+        cursor.execute("""
+            SELECT
+                plate_number,
+                user_role,
+                parking_zone,
+                parking_location,
+                start_time,
+                final_warning_sent,
+                TIMESTAMPDIFF(
+                    SECOND,
+                    start_time,
+                    NOW()
+                ) AS elapsed_seconds
+            FROM grace_periods
+            WHERE plate_number = %s
+            FOR UPDATE
+        """, (plate_number,))
+
+        grace_record = cursor.fetchone()
+
+        if grace_record is None:
+            db.commit()
+            return "NO_ACTIVE_GRACE_PERIOD"
+
+        # Cancel enforcement only when departure is confirmed.
+        if not vehicle_present:
+            cursor.execute("""
+                DELETE FROM grace_periods
+                WHERE plate_number = %s
+            """, (plate_number,))
+
+            db.commit()
+            return "DEPARTURE_DETECTED"
+
+        elapsed_seconds = grace_record["elapsed_seconds"]
+
+        if elapsed_seconds is None:
+            raise ValueError("Unable to calculate grace period.")
+
+        # Check expiry first.
+        if elapsed_seconds >= GRACE_PERIOD_MINUTES * 60:
+
+            # Prevent duplicate Pending violations.
+            cursor.execute("""
+                SELECT violation_id
+                FROM parking_violations
+                WHERE plate_number = %s
+                  AND parking_zone = %s
+                  AND violation_status = 'Pending'
+                LIMIT 1
+                FOR UPDATE
+            """, (
+                plate_number,
+                grace_record["parking_zone"]
+            ))
+
+            existing_violation = cursor.fetchone()
+
+            if existing_violation:
+                cursor.execute("""
+                    DELETE FROM grace_periods
+                    WHERE plate_number = %s
+                """, (plate_number,))
+
+                db.commit()
+                return "ENFORCEMENT_ALREADY_PENDING"
+
+            # Record exactly one Pending violation.
+            violation_type = (
+                "Unauthorized parking in "
+                + grace_record["parking_zone"]
+                + " zone"
+            )
+
+            cursor.execute("""
+                INSERT INTO parking_violations (
+                    plate_number,
+                    user_role,
+                    parking_zone,
+                    violation_type,
+                    violation_status
+                )
+                VALUES (%s, %s, %s, %s, 'Pending')
+            """, (
+                plate_number,
+                grace_record["user_role"],
+                grace_record["parking_zone"],
+                violation_type
+            ))
+
+            # Remove the expired grace-period record.
+            cursor.execute("""
+                DELETE FROM grace_periods
+                WHERE plate_number = %s
+            """, (plate_number,))
+
+            db.commit()
+            return "VIOLATION_RECORDED"
+
+        # Final warning at 8 minutes, only once.
+        if (
+            elapsed_seconds >= FINAL_WARNING_MINUTES * 60
+            and not grace_record["final_warning_sent"]
+        ):
+            cursor.execute("""
+                UPDATE grace_periods
+                SET final_warning_sent = 1
+                WHERE plate_number = %s
+            """, (plate_number,))
+
+            db.commit()
+            return "FINAL_WARNING"
+
+        db.commit()
+        return "ACTIVE"
+
+    except Exception:
+        if db is not None:
+            db.rollback()
+        raise
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if db is not None:
+            db.close()
