@@ -16,7 +16,7 @@ app.secret_key = "wae1234"
 
 @app.route("/")
 def index():
-    return send_from_directory("frontend", "index.html")
+    return render_template("index.html")
 
 @app.route("/frontend/<path:filename>")
 def serve_frontend(filename):
