@@ -1,7 +1,7 @@
 from computer_vision.synthetic_format import validate_synthetic_format
 import json
 from pathlib import Path
-from flask import Flask, render_template, request, redirect, url_for, jsonify, send_from_directory
+from flask import Flask, render_template, request, redirect, url_for, jsonify, send_from_directory, session 
 from werkzeug.security import generate_password_hash, check_password_hash
 from main import enforce_parking, load_grace_periods, automatic_grace_monitor
 import threading
@@ -12,36 +12,17 @@ from parking_map_module import get_campus_map_status, toggle_or_update_slot, sen
 import secrets
 
 app = Flask(__name__)
+app.secret_key = "wae1234"
 
-'''@app.route("/login")
-def login():
-    db = connect_db()
-    cursor = db.cursor()
-
-
-
-    cursor.close()
-    db.close()
-
-    return render_template(
-        "login.html",
-    )
-
-@app.route("/dashboard")
-def dashboard():'''
-
-
-
-
-
-
-
+@app.route("/")
+def index():
+    return render_template("index.html")
 
 @app.route("/frontend/<path:filename>")
 def serve_frontend(filename):
     return send_from_directory("frontend", filename)
 
-@app.route("/")
+@app.route("/jkdashboard")
 def jkdashboard():
     db = connect_db()
     cursor = db.cursor()
@@ -517,21 +498,23 @@ def occupancy_dashboard():
         error_message=error_message
     )
 
-@app.route("/payment", methods=["GET", "POST"])
+@app.route("/payment", methods=["GET"])
 def payment():
 
-    violation = None
+    if "user_id" not in session:
+        return redirect(url_for("index"))
 
-    if request.method == "POST":
-        plate_number = request.form.get("plate_number", "").strip().upper()
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
 
-        db = connect_db()
-        cursor = db.cursor(dictionary=True)
-
+    try:
         cursor.execute("""
             SELECT v.*
             FROM parking_violations v
-            WHERE UPPER(v.plate_number) = %s
+            JOIN vehicles car
+                ON UPPER(car.plate_number) = UPPER(v.plate_number)
+            WHERE car.user_id = %s
+              AND v.user_role = 'Student'
               AND v.violation_status = 'Clamped'
               AND NOT EXISTS (
                   SELECT 1
@@ -541,10 +524,11 @@ def payment():
               )
             ORDER BY v.violation_time DESC
             LIMIT 1
-        """, (plate_number,))
+        """, (session["user_id"],))
 
         violation = cursor.fetchone()
 
+    finally:
         cursor.close()
         db.close()
 
@@ -553,8 +537,13 @@ def payment():
         violation=violation
     )
 
+
 @app.route("/create-payment", methods=["POST"])
 def create_payment():
+
+    # Check student login
+    if "user_id" not in session:
+        return redirect(url_for("index"))
 
     violation_id = request.form.get("violation_id")
     payment_method = request.form.get("payment_method")
@@ -566,13 +555,20 @@ def create_payment():
     cursor = db.cursor(dictionary=True)
 
     try:
-        # Check whether the vehicle is still clamped
+        # Check that this fine belongs to the logged-in student
         cursor.execute("""
-        SELECT violation_id, plate_number, fine_amount, violation_status
-        FROM parking_violations
-        WHERE violation_id = %s
-        FOR UPDATE
-        """, (violation_id,))
+            SELECT v.violation_id,
+                   v.plate_number,
+                   v.fine_amount,
+                   v.violation_status
+            FROM parking_violations v
+            JOIN vehicles car
+                ON UPPER(car.plate_number) = UPPER(v.plate_number)
+            WHERE v.violation_id = %s
+              AND car.user_id = %s
+              AND v.user_role = 'Student'
+            FOR UPDATE
+        """, (violation_id, session["user_id"]))
 
         violation = cursor.fetchone()
 
@@ -624,6 +620,7 @@ def create_payment():
     finally:
         cursor.close()
         db.close()
+
 
 
 @app.route("/api/synthetic-ocr", methods=["POST"])
@@ -1030,6 +1027,10 @@ def api_login():
                 "message": "Incorrect email or password. Please try again."
             }), 401
 
+        # Store logged-in user in Flask session
+        session.clear()
+        session["user_id"] = user[0]
+
         return jsonify({
             "status": "SUCCESS",
             "message": "Login successful!",
@@ -1059,6 +1060,156 @@ def api_login():
         if db is not None:
             db.close()
 
+@app.route("/api/my-vehicle", methods=["GET"])
+def my_vehicle():
+    if "user_id" not in session:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please log in first."
+        }), 401
+
+    db = connect_db()
+    cursor = db.cursor()
+
+    try:
+        cursor.execute("""
+            SELECT plate_number
+            FROM vehicles
+            WHERE user_id = %s
+            LIMIT 1
+        """, (session["user_id"],))
+
+        vehicle = cursor.fetchone()
+
+        if not vehicle:
+            return jsonify({
+                "status": "ERROR",
+                "message": "No vehicle registered."
+            }), 404
+
+        return jsonify({
+            "status": "SUCCESS",
+            "plate_number": vehicle[0]
+        }), 200
+
+    finally:
+        cursor.close()
+        db.close()
+
+@app.route("/jk-payment", methods=["GET", "POST"])
+def jk_payment():
+
+    violation = None
+
+    if request.method == "POST":
+        plate_number = request.form.get("plate_number", "").strip().upper()
+        print("JK SEARCH PLATE:", plate_number)
+
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        try:
+            cursor.execute("""
+                SELECT v.*
+                FROM parking_violations v
+                WHERE UPPER(v.plate_number) = %s
+                  AND v.violation_status = 'Clamped'
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM fine_payments fp
+                      WHERE fp.violation_id = v.violation_id
+                        AND fp.payment_status = 'Paid'
+                  )
+                ORDER BY v.violation_time DESC
+                LIMIT 1
+            """, (plate_number,))
+
+            violation = cursor.fetchone()
+
+        finally:
+            cursor.close()
+            db.close()
+
+    return render_template(
+        "jk_payment.html",
+        violation=violation
+    )
+
+
+@app.route("/jk-create-payment", methods=["POST"])
+def jk_create_payment():
+
+    violation_id = request.form.get("violation_id")
+    payment_method = request.form.get("payment_method")
+
+    if payment_method not in ["Online Banking", "Card"]:
+        return "Invalid payment method", 400
+
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT violation_id, plate_number, user_role,
+                   fine_amount, violation_status
+            FROM parking_violations
+            WHERE violation_id = %s
+            FOR UPDATE
+        """, (violation_id,))
+
+        violation = cursor.fetchone()
+
+        if not violation:
+            db.rollback()
+            return "Violation not found.", 404
+
+        if violation["violation_status"] != "Clamped":
+            db.rollback()
+            return "This fine is not eligible for payment.", 400
+
+        cursor.execute("""
+            SELECT payment_id
+            FROM fine_payments
+            WHERE violation_id = %s
+              AND payment_status = 'Paid'
+        """, (violation_id,))
+
+        if cursor.fetchone():
+            db.rollback()
+            return "This fine has already been paid.", 400
+
+        transaction_reference = "SCPS-" + secrets.token_hex(6).upper()
+
+        cursor.execute("""
+            INSERT INTO fine_payments
+            (violation_id, payment_method, payment_amount,
+             payment_status, transaction_reference)
+            VALUES (%s, %s, %s, 'Paid', %s)
+        """, (
+            violation_id,
+            payment_method,
+            violation["fine_amount"],
+            transaction_reference
+        ))
+
+        db.commit()
+
+        return render_template(
+            "payment_success.html",
+            plate_number=violation["plate_number"],
+            amount=violation["fine_amount"],
+            payment_method=payment_method,
+            transaction_reference=transaction_reference,
+            dashboard_url=url_for("jkdashboard")
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        cursor.close()
+        db.close()
 
 
 if __name__ == "__main__":
