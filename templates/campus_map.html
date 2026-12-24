@@ -14,6 +14,28 @@
         /* Full-screen USM Map */
         #usm-map { height: 100vh; width: 100vw; z-index: 1; }
 
+        .btn-back {
+            position: fixed;
+            top: 16px;
+            left: 60px; /* bagi ruang untuk butang zoom + / - Leaflet */
+            z-index: 1000;
+            background-color: #ffffff;
+            color: #1f2937;
+            padding: 8px 16px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+            border: 1px solid #d1d5db;
+            transition: background-color 0.2s;
+    }
+
+.btn-back:hover {
+    background-color: #f3f4f6;
+}
+
         /* Floating Top Header Card */
         .floating-header {
             position: absolute;
@@ -219,6 +241,8 @@
     </style>
 </head>
 <body>
+
+    <a href="/" class="btn-back">← Back to Dashboard</a>
 
     <!-- Left Slide-out Sidebar Drawer -->
     <aside class="sidebar-drawer" id="sidebar-drawer">
