@@ -3145,3 +3145,84 @@ textarea {
         padding: 25px;
     }
 }
+
+/* ==================================
+   SCPS HOME PAGE
+================================== */
+
+.home-page {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    background: #f4f7fc;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.home-container {
+    background: white;
+    width: 420px;
+    max-width: calc(100% - 60px);
+    padding: 50px 40px;
+    border-radius: 15px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.home-container h1 {
+    color: #1e40af;
+    font-size: 48px;
+    margin: 0 0 12px;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+.home-container h2 {
+    color: #1e293b;
+    font-size: 20px;
+    margin: 0 0 25px;
+}
+
+.home-container p {
+    color: #64748b;
+    font-size: 15px;
+    line-height: 1.7;
+    margin-bottom: 30px;
+}
+
+.home-container a {
+    display: block;
+    text-decoration: none;
+}
+
+.home-container button {
+    width: 100%;
+    padding: 14px;
+    margin: 0;
+    background: #1e40af;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.home-container button:hover {
+    background: #1d4ed8;
+}
+
+@media (max-width: 500px) {
+    .home-container {
+        padding: 35px 25px;
+    }
+
+    .home-container h1 {
+        font-size: 40px;
+    }
+}
+
