@@ -53,6 +53,14 @@ function displayMapSlots(slots, containerId) {
 
         slotElement.classList.add(statusClass);
 
+        if (slot.status === "available") {
+            slotElement.style.cursor = "pointer";
+            slotElement.title = "Click to view on campus map";
+            slotElement.addEventListener("click", function() {
+                window.location.href = `/campus-map?slot=${slot.id}`;
+            });
+        }
+
         slotElement.innerHTML = `
             <span class="slot-icon">${icon}</span>
             <span>${slot.id}</span>
