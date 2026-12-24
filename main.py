@@ -8,43 +8,7 @@ import threading
 
 grace_periods = {}
 
-def main_menu():
-    print("========== SMART CAMPUS PARKING SYSTEM ==========\n")
-    print("1. Check parking eligibility")
-    print("2. View violations")
-    print("3. Update violations status")
-    print("4. Delete violation status")
-    print("5. Exit")
-    while True: 
-        choice = input("Enter your choice: ")
-
-        if choice == "1":
-            plate_number = input("Enter plate number: ")
-            role = input("Enter role: ")
-            zone = input("Enter zone: ")
-            enforce_parking(plate_number, role, zone)
-            
-        elif choice == "2":
-            view_violations()
-
-        elif choice == "3":
-            violation_id = int(input("Enter violation_id: "))
-            new_status = input("Enter new status: ")
-            update_violations(violation_id,new_status)
-
-        elif choice == "4":
-            violation_id = int(input("Enter violation_id: "))
-            delete_violation(violation_id)
-
-        elif choice == "5":
-            print("Exiting system...")
-            break
-
-        else:
-            print("Invalid choice. Please try again.")
-            
-
-def start_grace_period(plate_number, role, zone):
+def start_grace_period(plate_number, role, zone, location=None):
     curr_time = datetime.now()
 
     db = connect_db()
@@ -58,7 +22,6 @@ def start_grace_period(plate_number, role, zone):
     existing_record = cursor.fetchone()
 
     if existing_record:
-        # Index [2] represents parking_zone
         existing_zone = existing_record[2]
 
         if existing_zone == zone:
@@ -70,9 +33,10 @@ def start_grace_period(plate_number, role, zone):
                    SET start_time = %s,
                        user_role = %s,
                        parking_zone = %s,
+                       parking_location = %s,
                        final_warning_sent = %s
                    WHERE plate_number = %s""",
-                (curr_time, role, zone, False, plate_number)
+                (curr_time, role, zone, location, False, plate_number)
             )
 
             db.commit()
@@ -81,6 +45,7 @@ def start_grace_period(plate_number, role, zone):
                 "start_time": curr_time,
                 "role": role,
                 "zone": zone,
+                "location": location,
                 "final_warning_sent": False
             }
 
@@ -91,13 +56,12 @@ def start_grace_period(plate_number, role, zone):
             )
 
     else:
-        cursor.execute(
-            """INSERT INTO grace_periods
-               (plate_number, start_time, user_role,
-                parking_zone, final_warning_sent)
-               VALUES (%s, %s, %s, %s, %s)""",
-            (plate_number, curr_time, role, zone, False)
-        )
+        cursor.execute("""
+            INSERT INTO grace_periods
+            (plate_number, user_role, parking_zone,
+             parking_location, start_time, final_warning_sent)
+            VALUES (%s, %s, %s, %s, NOW(), FALSE)
+        """, (plate_number, role, zone, location))
 
         db.commit()
 
@@ -105,6 +69,7 @@ def start_grace_period(plate_number, role, zone):
             "start_time": curr_time,
             "role": role,
             "zone": zone,
+            "location": location,
             "final_warning_sent": False
         }
 
@@ -115,6 +80,7 @@ def start_grace_period(plate_number, role, zone):
 
     cursor.close()
     db.close()
+
 
 
 def check_grace_period(plate_number):
@@ -170,18 +136,28 @@ def cancel_grace_period(plate_number):
     else:
         print("No active grace period found.")
 
-def enforce_parking(plate_number, role, zone):
+
+def enforce_parking(plate_number, role, zone, parking_location=None):
     result = check_parking(role, zone)
 
     if result == "Allowed":
         return "Parking Allowed"
+
     elif role == "Visitor":
-        record_violation(plate_number, role, zone, "Unauthorized parking - Immediate clamping")
+        record_violation(
+            plate_number,
+            role,
+            zone,
+            parking_location,
+            "Unauthorized parking - Immediate clamping"
+        )
         return "Visitor parking violation detected. JK will clamp the vehicle immediately."
+
     else:
         print("Restricted parking detected!")
-        start_grace_period(plate_number, role, zone)
+        start_grace_period(plate_number, role, zone, parking_location)
         return "Parking Violation! A 10-minute grace period applies."
+
 
 
 #Check expired grace period
@@ -189,15 +165,30 @@ def enforce_grace_parking(plate_number):
     result = check_grace_period(plate_number)
 
     if result == "Expired":
-        details = grace_periods[plate_number] #to retrieve details
-        record_violation(plate_number, details["role"], details["zone"], "Unauthorized parking")
-        
-    if details["role"] == "Student":
-        send_student_expiry_email(plate_number, details["zone"])
+        details = grace_periods[plate_number]
+
+        record_violation(
+            plate_number,
+            details["role"],
+            details["zone"],
+            details["location"],
+            "Unauthorized parking"
+        )
+
+        if details["role"] == "Student":
+            send_student_expiry_email(
+                plate_number,
+                details["zone"]
+            )
 
         db = connect_db()
         cursor = db.cursor()
-        cursor.execute("DELETE FROM grace_periods WHERE plate_number = %s", (plate_number,))
+
+        cursor.execute(
+            "DELETE FROM grace_periods WHERE plate_number = %s",
+            (plate_number,)
+        )
+
         db.commit()
         cursor.close()
         db.close()
@@ -206,13 +197,12 @@ def enforce_grace_parking(plate_number):
     
 
 def check_all_grace_periods():
-
     db = connect_db()
     cursor = db.cursor()
 
     cursor.execute("""
         SELECT plate_number, start_time, user_role,
-               parking_zone, final_warning_sent
+            parking_zone, parking_location, final_warning_sent
         FROM grace_periods
     """)
 
@@ -232,7 +222,8 @@ def check_all_grace_periods():
                 "start_time": row[1],
                 "role": row[2],
                 "zone": row[3],
-                "final_warning_sent": bool(row[4])
+                "location": row[4],
+                "final_warning_sent": bool(row[5])
             }
 
     # Check all active grace periods
@@ -261,30 +252,35 @@ def automatic_grace_monitor():
 
         time.sleep(5)
 
+
 def load_grace_periods():
     db = connect_db()
     cursor = db.cursor()
 
-    cursor.execute(
-        "SELECT plate_number, start_time, user_role, parking_zone, final_warning_sent FROM grace_periods"
-    )
+    cursor.execute("""
+        SELECT plate_number, start_time, user_role,
+               parking_zone, parking_location, final_warning_sent
+        FROM grace_periods
+    """)
 
     records = cursor.fetchall()
 
-    for row in records: 
+    for row in records:
         plate_number = row[0]
 
         grace_periods[plate_number] = {
             "start_time": row[1],
             "role": row[2],
             "zone": row[3],
-            "final_warning_sent": bool(row[4])
+            "location": row[4],
+            "final_warning_sent": bool(row[5])
         }
 
     cursor.close()
     db.close()
 
     print(f"{len(grace_periods)} active grace period(s) loaded from database.")
+
 
 if __name__ == "__main__":
 
@@ -296,4 +292,4 @@ if __name__ == "__main__":
     )
     monitor_thread.start()
 
-    main_menu()
+   
