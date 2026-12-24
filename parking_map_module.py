@@ -50,7 +50,7 @@ def ensure_campus_slots_table():
             ("CS-02", "School CS", "Staff", "Available", None),
             ("CS-03", "School CS", "Staff", "Available", None),
             ("CS-04", "School CS", "Staff", "Available", None),
-        ]
+        ]  
         cursor.executemany("""
             INSERT INTO campus_parking_slots (slot_id, location_name, zone_role, status, plate_number)
             VALUES (%s, %s, %s, %s, %s)

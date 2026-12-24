@@ -656,8 +656,8 @@ def run_live_camera(camera_index=0):
                                 print(
                                     "OCR database save failed:",
                                     error
-                                )
-
+                                )   
+  
                             # ==================================
                             # REGISTERED VEHICLE LOOKUP
                             # ==================================
