@@ -1,0 +1,14 @@
+
+# SCPS Mock Camera Configuration
+
+CAMERA_INDEX = 0
+
+CAMERA_ZONE = "Staff"
+
+CAMERA_LOCATION = "Mock Staff Zone"
+
+CAMERA_NAME = "SCPS_WEBCAM_01"
+
+GRACE_PERIOD_MINUTES = 10
+
+FINAL_WARNING_MINUTES = 8

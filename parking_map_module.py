@@ -181,22 +181,3 @@ CAMERA_ZONE_MAP = {
 def get_zone_by_camera(camera_id):
     """Return information on parking zones monitored by a specific camera_id."""
     return CAMERA_ZONE_MAP.get(camera_id.upper())
-
-def get_owner_email_by_plate(plate_number):
-    """Dapatkan emel pemilik kenderaan daripada TiDB Cloud menggunakan plate_number."""
-    db = connect_db()
-    cur = db.cursor(dictionary=True)
-    try:
-        query = """
-            SELECT u.email, u.full_name, u.role
-            FROM vehicles v
-            JOIN users u ON v.user_id = u.user_id
-            WHERE UPPER(TRIM(v.plate_number)) = UPPER(TRIM(%s))
-            LIMIT 1
-        """
-        cur.execute(query, (plate_number,))
-        result = cur.fetchone()
-        return result["email"] if result else None
-    finally:
-        cur.close()
-        db.close()

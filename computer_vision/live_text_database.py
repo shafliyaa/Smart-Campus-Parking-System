@@ -2,7 +2,7 @@
 from database import connect_db
 
 
-def save_live_text(detected_text, confidence):
+def save_live_text(detected_text, confidence, vehicle_category=None):
 
     if not isinstance(detected_text, str) or not detected_text.strip():
         raise ValueError("Invalid detected text.")
@@ -28,11 +28,12 @@ def save_live_text(detected_text, confidence):
                 source,
                 vehicle_category
             )
-            VALUES (%s, %s, %s, NULL)
+            VALUES (%s, %s, %s, %s)
         """, (
-            detected_text.strip(),
+            detected_text.strip().upper(),
             confidence,
-            "LIVE_TEXT_DEMO"
+            "LIVE_ANPR",
+            vehicle_category
         ))
 
         db.commit()
