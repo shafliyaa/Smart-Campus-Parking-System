@@ -188,6 +188,14 @@ function displayMapSlots(slots, containerId) {
             <small>${statusText}</small>
         `;
 
+        if (slot.status === "available") {
+         slotElement.style.cursor = "pointer";
+         slotElement.title = "Click to view on campus map";
+         slotElement.addEventListener("click", function() {
+             window.location.href = `/campus-map?slot=${slot.id}`;
+         });
+     }
+
         container.appendChild(slotElement);
 
     });
