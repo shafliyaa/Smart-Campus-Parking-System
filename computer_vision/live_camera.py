@@ -4,10 +4,14 @@ import time
 
 from computer_vision.live_text_ocr import recognize_camera_text
 from computer_vision.vehicle_detection import detect_vehicles
-from computer_vision.live_vehicle_database import save_live_vehicle_counts
-from computer_vision.live_text_database import save_live_text
 
-from computer_vision import parking_regions
+from computer_vision.live_vehicle_database import (
+    save_live_vehicle_counts
+)
+
+from computer_vision.live_text_database import (
+    save_live_text
+)
 
 from vehicle_database import find_registered_vehicle
 
@@ -18,50 +22,23 @@ from departure_monitor import (
 
 from enforcement.parking_rules import check_parking
 
+from parking_map_module import (
+    get_zone_by_camera,
+    toggle_or_update_slot
+)
+
 
 # ==================================================
 # CAMERA CONFIGURATION
 # ==================================================
 
-CAMERA_ZONE = "Staff"
-CAMERA_LOCATION = "Mock Staff Zone"
+CAMERA_ID = "CAM-03"
 CAMERA_NAME = "SCPS_WEBCAM_01"
+
+MOCK_CAMERA_SLOT = "CS-02"
 
 CAMERA_WIDTH = 640
 CAMERA_HEIGHT = 480
-
-MOCK_CAMERA_REGION = (
-    0,
-    0,
-    CAMERA_WIDTH,
-    CAMERA_HEIGHT
-)
-
-
-# ==================================================
-# PARKING REGION IMPORTS
-# ==================================================
-
-# Load these optionally so a missing LIVE_PARKING_REGIONS
-# variable does not prevent the webcam from starting.
-
-LIVE_PARKING_REGIONS = getattr(
-    parking_regions,
-    "LIVE_PARKING_REGIONS",
-    {}
-)
-
-OccupancyConfirmationTracker = getattr(
-    parking_regions,
-    "OccupancyConfirmationTracker",
-    None
-)
-
-DepartureConfirmationTracker = getattr(
-    parking_regions,
-    "DepartureConfirmationTracker",
-    None
-)
 
 
 # ==================================================
@@ -77,12 +54,140 @@ MIN_ENFORCEMENT_OCR_CONFIDENCE = 0.80
 
 
 # ==================================================
-# DEPARTURE / ENFORCEMENT CONFIGURATION
+# PARKING OCCUPANCY CONFIGURATION
 # ==================================================
 
+OCCUPANCY_REQUIRED_OBSERVATIONS = 3
 DEPARTURE_REQUIRED_OBSERVATIONS = 5
 
 ENFORCEMENT_MONITOR_INTERVAL = 5
+
+
+# ==================================================
+# SINGLE MOCK CAMERA OCCUPANCY TRACKER
+# ==================================================
+
+class MockParkingOccupancyTracker:
+
+    def __init__(
+        self,
+        required_present_observations=3,
+        required_absent_observations=5
+    ):
+
+        self.required_present_observations = (
+            required_present_observations
+        )
+
+        self.required_absent_observations = (
+            required_absent_observations
+        )
+
+        self.status = "UNKNOWN"
+
+        self.present_count = 0
+        self.absence_count = 0
+
+        self.vehicle_previously_confirmed = False
+
+    def update(self, detections, observation_valid=True):
+
+        # Invalid YOLO inference is not evidence
+        # of vehicle presence or departure.
+
+        if not observation_valid:
+            return self.get_status()
+
+        vehicle_present = len(detections) > 0
+
+        if vehicle_present:
+
+            self.present_count += 1
+            self.absence_count = 0
+
+            if (
+                self.present_count
+                >= self.required_present_observations
+            ):
+
+                self.status = "OCCUPIED"
+
+                self.vehicle_previously_confirmed = True
+
+            else:
+
+                self.status = "OCCUPANCY_PENDING"
+
+        else:
+
+            self.present_count = 0
+
+            if self.status == "OCCUPIED":
+
+                self.absence_count += 1
+
+                if (
+                    self.absence_count
+                    >= self.required_absent_observations
+                ):
+
+                    self.absence_count = (
+                        self.required_absent_observations
+                    )
+
+                    self.status = "AVAILABLE"
+
+            elif self.status == "DEPARTURE_PENDING":
+
+                self.absence_count += 1
+
+                if (
+                    self.absence_count
+                    >= self.required_absent_observations
+                ):
+
+                    self.absence_count = (
+                        self.required_absent_observations
+                    )
+
+                    self.status = "AVAILABLE"
+
+            elif self.status == "OCCUPANCY_PENDING":
+
+                self.status = "UNKNOWN"
+
+                self.absence_count = 0
+
+            # UNKNOWN remains UNKNOWN until a vehicle
+            # is confirmed present.
+
+        if (
+            self.status == "OCCUPIED"
+            and self.absence_count > 0
+        ):
+
+            self.status = "DEPARTURE_PENDING"
+
+        return self.get_status()
+
+    def get_status(self):
+
+        return {
+            "status": self.status,
+
+            "present_count": self.present_count,
+
+            "absence_count": self.absence_count,
+
+            "vehicle_previously_confirmed": (
+                self.vehicle_previously_confirmed
+            ),
+
+            "departure_confirmed": (
+                self.status == "AVAILABLE"
+                and self.vehicle_previously_confirmed
+            )
+        }
 
 
 # ==================================================
@@ -92,18 +197,26 @@ ENFORCEMENT_MONITOR_INTERVAL = 5
 def run_live_camera(camera_index=0):
 
     # ----------------------------------------------
-    # Check required tracker
+    # CAMERA ZONE LOOKUP
     # ----------------------------------------------
 
-    if DepartureConfirmationTracker is None:
+    camera_zone = get_zone_by_camera(CAMERA_ID)
 
-        raise ImportError(
-            "DepartureConfirmationTracker was not found "
-            "in computer_vision.parking_regions."
+    if camera_zone is None:
+
+        raise ValueError(
+            f"Unknown camera ID: {CAMERA_ID}"
         )
 
+    camera_location = camera_zone["location_name"]
+    camera_zone_role = camera_zone["zone_role"]
+
+    print("Camera ID:", CAMERA_ID)
+    print("Camera Location:", camera_location)
+    print("Camera Zone:", camera_zone_role)
+
     # ----------------------------------------------
-    # Open camera
+    # OPEN CAMERA
     # ----------------------------------------------
 
     camera = cv2.VideoCapture(
@@ -135,29 +248,43 @@ def run_live_camera(camera_index=0):
     frame_count = 0
 
     # ----------------------------------------------
-    # OCR tracking
+    # OCR TRACKING
     # ----------------------------------------------
 
     processed_candidates = {}
     candidate_observations = {}
 
     # ----------------------------------------------
-    # Enforcement tracking
+    # PARKING MAP TRACKING
+    # ----------------------------------------------
+
+    occupancy_tracker = MockParkingOccupancyTracker(
+        required_present_observations=(
+            OCCUPANCY_REQUIRED_OBSERVATIONS
+        ),
+
+        required_absent_observations=(
+            DEPARTURE_REQUIRED_OBSERVATIONS
+        )
+    )
+
+    # None means this session has not yet established
+    # a parking-map status through camera observations.
+
+    parking_slot_status = None
+
+    occupancy_result = occupancy_tracker.get_status()
+
+    # ----------------------------------------------
+    # ENFORCEMENT TRACKING
     # ----------------------------------------------
 
     active_enforcement_plate = None
 
     last_enforcement_monitor = 0
 
-    departure_tracker = DepartureConfirmationTracker(
-        region=MOCK_CAMERA_REGION,
-        required_observations=DEPARTURE_REQUIRED_OBSERVATIONS
-    )
-
-    departure_result = departure_tracker.get_status()
-
     # ----------------------------------------------
-    # Vehicle counting
+    # VEHICLE COUNTING
     # ----------------------------------------------
 
     vehicle_counts = {
@@ -170,7 +297,7 @@ def run_live_camera(camera_index=0):
     detections = []
 
     # ----------------------------------------------
-    # Camera resolution
+    # CAMERA RESOLUTION
     # ----------------------------------------------
 
     camera_width = int(
@@ -182,52 +309,7 @@ def run_live_camera(camera_index=0):
     )
 
     # ----------------------------------------------
-    # Existing six-bay calibration check
-    # ----------------------------------------------
-
-    occupancy_tracker = None
-
-    regions_calibrated = False
-
-    if isinstance(LIVE_PARKING_REGIONS, dict) and LIVE_PARKING_REGIONS:
-
-        regions_calibrated = all(
-            x2 <= camera_width and y2 <= camera_height
-            for x1, y1, x2, y2 in LIVE_PARKING_REGIONS.values()
-        )
-
-    if (
-        regions_calibrated
-        and OccupancyConfirmationTracker is not None
-    ):
-
-        occupancy_tracker = OccupancyConfirmationTracker(
-            regions=LIVE_PARKING_REGIONS,
-            required_frames=5
-        )
-
-        print("Six-bay parking region calibration: VALID")
-
-    else:
-
-        print("Six-bay parking region calibration: DISABLED")
-
-        print(
-            "Camera resolution:",
-            camera_width,
-            "x",
-            camera_height
-        )
-
-        print(
-            "Mock camera departure monitoring remains enabled."
-        )
-
-    # No six-bay occupancy result is displayed until its
-    # tracker update interface is integrated and verified.
-
-    # ----------------------------------------------
-    # Startup information
+    # STARTUP INFORMATION
     # ----------------------------------------------
 
     print("\n======================================")
@@ -235,14 +317,31 @@ def run_live_camera(camera_index=0):
     print("======================================")
 
     print("Camera:", CAMERA_NAME)
-    print("Zone:", CAMERA_ZONE)
-    print("Location:", CAMERA_LOCATION)
+    print("Camera ID:", CAMERA_ID)
+
+    print("Zone:", camera_zone_role)
+    print("Location:", camera_location)
+
+    print("Mock Parking Slot:", MOCK_CAMERA_SLOT)
 
     print("YOLO vehicle detection: ENABLED")
     print("Live ANPR: ENABLED")
     print("Registered vehicle lookup: ENABLED")
+    print("Parking map integration: ENABLED")
     print("Grace period monitoring: ENABLED")
-    print("Departure confirmation: ENABLED")
+
+    print(
+        "Occupancy confirmation:",
+        OCCUPANCY_REQUIRED_OBSERVATIONS
+    )
+
+    print(
+        "Departure confirmation:",
+        DEPARTURE_REQUIRED_OBSERVATIONS
+    )
+
+    print("\nCamera Resolution:",
+          camera_width, "x", camera_height)
 
     print("\nPress Q to stop.")
     print("Press S to save a calibration image.")
@@ -268,9 +367,14 @@ def run_live_camera(camera_index=0):
             # RUN YOLO EVERY 5 CAMERA FRAMES
             # ======================================
 
+            inference_valid = False
+
             if frame_count % 5 == 0:
 
-                inference_valid = False
+                # Clear previous detections so failed
+                # inference does not display stale boxes.
+
+                detections = []
 
                 try:
 
@@ -289,33 +393,76 @@ def run_live_camera(camera_index=0):
                         error
                     )
 
-                    # Invalid inference must not be counted
-                    # as evidence that a vehicle has departed.
-
-                    departure_result = departure_tracker.update(
-                        [],
-                        observation_valid=False
-                    )
-
                 # ==================================
-                # DEPARTURE CONFIRMATION
+                # PARKING OCCUPANCY TRACKING
                 # ==================================
+
+                occupancy_result = occupancy_tracker.update(
+                    detections,
+                    observation_valid=inference_valid
+                )
 
                 if inference_valid:
 
-                    departure_result = departure_tracker.update(
-                        detections,
-                        observation_valid=True
+                    print(
+                        "Parking Occupancy:",
+                        occupancy_result["status"],
+                        "| Present:",
+                        occupancy_result["present_count"],
+                        "| Absence:",
+                        occupancy_result["absence_count"]
                     )
 
-                    print(
-                        "Departure Status:",
-                        departure_result["status"],
-                        "| Absence:",
-                        departure_result["absence_count"],
-                        "/",
-                        DEPARTURE_REQUIRED_OBSERVATIONS
-                    )
+                # ==================================
+                # UPDATE PARKING MAP IN TIDB
+                # ==================================
+
+                desired_slot_status = None
+
+                if occupancy_result["status"] == "OCCUPIED":
+
+                    desired_slot_status = "Occupied"
+
+                elif occupancy_result["status"] == "AVAILABLE":
+
+                    desired_slot_status = "Available"
+
+                if (
+                    inference_valid
+                    and desired_slot_status is not None
+                    and desired_slot_status != parking_slot_status
+                ):
+
+                    try:
+
+                        toggle_or_update_slot(
+                            MOCK_CAMERA_SLOT,
+                            new_status=desired_slot_status
+                        )
+
+                        parking_slot_status = desired_slot_status
+
+                        print(
+                            "\n===== PARKING MAP UPDATE ====="
+                        )
+
+                        print("Camera ID:", CAMERA_ID)
+
+                        print("Parking Slot:", MOCK_CAMERA_SLOT)
+
+                        print(
+                            "New Status:",
+                            desired_slot_status
+                        )
+
+                        print("==============================\n")
+
+                    except Exception as error:
+
+                        print(
+                            "Parking map database update failed:",
+                            error
+                        )
 
                 # ==================================
                 # OCR AND VEHICLE REGISTRATION
@@ -329,7 +476,9 @@ def run_live_camera(camera_index=0):
 
                         bbox = detection["bbox"]
 
-                        # Keep crop coordinates inside the frame.
+                        # ----------------------------------
+                        # SAFE VEHICLE CROP
+                        # ----------------------------------
 
                         x1 = max(0, int(bbox["x1"]))
                         y1 = max(0, int(bbox["y1"]))
@@ -378,14 +527,17 @@ def run_live_camera(camera_index=0):
                                 confidence
                                 < MIN_ENFORCEMENT_OCR_CONFIDENCE
                             ):
+
                                 continue
 
                             # ----------------------------------
-                            # Count one observation per candidate
-                            # in each successful YOLO cycle.
+                            # OCR OBSERVATION COUNTING
                             # ----------------------------------
 
-                            if plate_candidate not in observed_candidates:
+                            if (
+                                plate_candidate
+                                not in observed_candidates
+                            ):
 
                                 observed_candidates.add(
                                     plate_candidate
@@ -416,9 +568,11 @@ def run_live_camera(camera_index=0):
                                     plate_candidate
                                 ]["last_seen"] = current_time
 
-                            candidate_count = candidate_observations[
-                                plate_candidate
-                            ]["count"]
+                            candidate_count = (
+                                candidate_observations[
+                                    plate_candidate
+                                ]["count"]
+                            )
 
                             print(
                                 "OCR confirmation:",
@@ -431,31 +585,39 @@ def run_live_camera(camera_index=0):
                                 candidate_count
                                 < REQUIRED_OCR_OBSERVATIONS
                             ):
+
                                 continue
 
                             # ==================================
                             # OCR COOLDOWN
                             # ==================================
 
-                            last_processed = processed_candidates.get(
-                                plate_candidate,
-                                0
+                            last_processed = (
+                                processed_candidates.get(
+                                    plate_candidate,
+                                    0
+                                )
                             )
 
                             if (
                                 current_time - last_processed
                                 < OCR_COOLDOWN_SECONDS
                             ):
+
                                 continue
 
                             processed_candidates[
                                 plate_candidate
                             ] = current_time
 
-                            print("\n===== LIVE ANPR RESULT =====")
+                            print(
+                                "\n===== LIVE ANPR RESULT ====="
+                            )
 
                             print("Camera:", CAMERA_NAME)
-                            print("Zone:", CAMERA_ZONE)
+                            print("Camera ID:", CAMERA_ID)
+
+                            print("Zone:", camera_zone_role)
 
                             print(
                                 "Vehicle:",
@@ -529,12 +691,45 @@ def run_live_camera(camera_index=0):
                                     )
 
                                     # ==========================
+                                    # SAVE VERIFIED PLATE
+                                    # TO THE OCCUPIED MOCK SLOT
+                                    # ==========================
+
+                                    if (
+                                        occupancy_result["status"]
+                                        == "OCCUPIED"
+                                    ):
+
+                                        try:
+
+                                            toggle_or_update_slot(
+                                                MOCK_CAMERA_SLOT,
+                                                new_status="Occupied",
+                                                plate_number=plate_candidate
+                                            )
+
+                                            parking_slot_status = "Occupied"
+
+                                            print(
+                                                "Parking Map: "
+                                                "Verified plate associated "
+                                                "with CS-02."
+                                            )
+
+                                        except Exception as error:
+
+                                            print(
+                                                "Parking plate update failed:",
+                                                error
+                                            )
+
+                                    # ==========================
                                     # PARKING RULE VALIDATION
                                     # ==========================
 
                                     parking_status = check_parking(
                                         vehicle["role"],
-                                        CAMERA_ZONE
+                                        camera_zone_role
                                     )
 
                                     print(
@@ -572,8 +767,8 @@ def run_live_camera(camera_index=0):
                                                 start_grace_period(
                                                     plate_candidate,
                                                     vehicle["role"],
-                                                    CAMERA_ZONE,
-                                                    CAMERA_LOCATION
+                                                    camera_zone_role,
+                                                    camera_location
                                                 )
                                             )
 
@@ -587,43 +782,11 @@ def run_live_camera(camera_index=0):
                                                 "GRACE_PERIOD_ALREADY_ACTIVE"
                                             ):
 
-                                                # Only reset the tracker
-                                                # when beginning to monitor
-                                                # a new active plate.
+                                                active_enforcement_plate = (
+                                                    plate_candidate
+                                                )
 
-                                                if (
-                                                    active_enforcement_plate
-                                                    is None
-                                                ):
-
-                                                    active_enforcement_plate = (
-                                                        plate_candidate
-                                                    )
-
-                                                    departure_tracker = (
-                                                        DepartureConfirmationTracker(
-                                                            region=MOCK_CAMERA_REGION,
-                                                            required_observations=(
-                                                                DEPARTURE_REQUIRED_OBSERVATIONS
-                                                            )
-                                                        )
-                                                    )
-
-                                                    departure_result = (
-                                                        departure_tracker.get_status()
-                                                    )
-
-                                                    last_enforcement_monitor = 0
-
-                                                elif (
-                                                    active_enforcement_plate
-                                                    == plate_candidate
-                                                ):
-
-                                                    print(
-                                                        "Existing enforcement "
-                                                        "tracking continues."
-                                                    )
+                                                last_enforcement_monitor = 0
 
                                     else:
 
@@ -639,6 +802,11 @@ def run_live_camera(camera_index=0):
 
                                     print(
                                         "Verification Required: YES"
+                                    )
+
+                                    print(
+                                        "Parking occupancy remains "
+                                        "independent of registration."
                                     )
 
                             except Exception as error:
@@ -659,10 +827,10 @@ def run_live_camera(camera_index=0):
                     current_time = time.monotonic()
 
                     # ----------------------------------
-                    # Confirmed departure
+                    # CONFIRMED DEPARTURE
                     # ----------------------------------
 
-                    if departure_result["departure_confirmed"]:
+                    if occupancy_result["departure_confirmed"]:
 
                         print(
                             "\n===== DEPARTURE CONFIRMED ====="
@@ -680,21 +848,10 @@ def run_live_camera(camera_index=0):
 
                         active_enforcement_plate = None
 
-                        departure_tracker = (
-                            DepartureConfirmationTracker(
-                                region=MOCK_CAMERA_REGION,
-                                required_observations=(
-                                    DEPARTURE_REQUIRED_OBSERVATIONS
-                                )
-                            )
-                        )
-
-                        departure_result = departure_tracker.get_status()
-
                         last_enforcement_monitor = 0
 
                     # ----------------------------------
-                    # Continue grace period monitoring
+                    # CONTINUE GRACE PERIOD MONITORING
                     # ----------------------------------
 
                     elif (
@@ -726,17 +883,6 @@ def run_live_camera(camera_index=0):
                         ):
 
                             active_enforcement_plate = None
-
-                            departure_tracker = (
-                                DepartureConfirmationTracker(
-                                    region=MOCK_CAMERA_REGION,
-                                    required_observations=(
-                                        DEPARTURE_REQUIRED_OBSERVATIONS
-                                    )
-                                )
-                            )
-
-                            departure_result = departure_tracker.get_status()
 
                             last_enforcement_monitor = 0
 
@@ -789,6 +935,31 @@ def run_live_camera(camera_index=0):
                 )
 
             # ======================================
+            # DISPLAY PARKING MAP STATUS
+            # ======================================
+
+            cv2.putText(
+                frame,
+                f"CAMERA: {CAMERA_ID}",
+                (15, camera_height - 65),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (255, 255, 255),
+                2
+            )
+
+            cv2.putText(
+                frame,
+                f"SLOT {MOCK_CAMERA_SLOT}: "
+                f"{occupancy_result['status']}",
+                (15, camera_height - 35),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 0),
+                2
+            )
+
+            # ======================================
             # DISPLAY ENFORCEMENT STATUS
             # ======================================
 
@@ -797,7 +968,7 @@ def run_live_camera(camera_index=0):
                 cv2.putText(
                     frame,
                     f"ENFORCEMENT: {active_enforcement_plate}",
-                    (15, camera_height - 35),
+                    (15, 60),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.6,
                     (0, 0, 255),
