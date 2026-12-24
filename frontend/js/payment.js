@@ -146,27 +146,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 payButton.textContent = "💳 Confirm Payment";
 
                 payButton.addEventListener("click", function () {
-                    window.location.href = "../templates/make_payment.html";
-                    /*const confirmed = confirm(
-                        "Confirm your demonstration payment of RM " +
-                        violation.fee.toFixed(2) + "?"
-                    );
-
-                    if (!confirmed) return;
-
-                    // UPDATE PAYMENT DETAILS ONLY
-                    violation.status = "paid";
-                    violation.paidAt = new Date().toISOString();
-
-                    // KEEP ORIGINAL VIOLATION DATE UNCHANGED
-                    saveViolations();
-                    displayViolations();
-
-                    alert(
-                        "Payment Successful!\n\n" +
-                        "Violation: " + violation.id +
-                        "\nAmount: RM " + violation.fee.toFixed(2)
-                    );*/
+                    window.location.href = "/payment";
                 });
 
                 footer.appendChild(payButton);

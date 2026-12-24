@@ -1,0 +1,560 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Management</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        /* =================================
+           JK PAYMENT SUMMARY
+        ================================= */
+
+        .jk-payment-summary {
+            margin-top: 25px;
+            padding: 25px;
+            background: #fff;
+            border: 1px solid #e8edf3;
+            border-radius: 14px;
+            box-shadow: 0 4px 16px rgba(30, 50, 75, 0.05);
+        }
+
+        .jk-payment-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 22px;
+        }
+
+        .jk-payment-heading h2 {
+            margin: 0 0 5px;
+            color: #203b5b;
+            font-size: 21px;
+        }
+
+        .jk-payment-heading p {
+            margin: 0;
+            color: #8994a3;
+            font-size: 13px;
+        }
+
+        .jk-unpaid-label {
+            padding: 7px 13px;
+            border-radius: 20px;
+            background: #fff4e8;
+            color: #bd741d;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .jk-payment-overview {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            gap: 20px;
+            padding: 22px;
+            background: #f5f8fc;
+            border: 1px solid #e9eef5;
+            border-radius: 11px;
+        }
+
+        .jk-payment-caption {
+            display: block;
+            margin-bottom: 8px;
+            color: #8491a2;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .jk-payment-plate {
+            margin: 0;
+            color: #203b5b;
+            font-size: 23px;
+            font-weight: 750;
+            letter-spacing: 1px;
+        }
+
+        .jk-payment-role {
+            display: inline-block;
+            margin-top: 6px;
+            color: #7b8797;
+            font-size: 13px;
+        }
+
+        .jk-payment-amount {
+            text-align: right;
+        }
+
+        .jk-payment-amount strong {
+            display: block;
+            color: #203b5b;
+            font-size: 27px;
+            font-weight: 750;
+        }
+
+        .jk-payment-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 20px 5px;
+            border-bottom: 1px solid #edf0f4;
+        }
+
+        .jk-payment-detail strong {
+            display: block;
+            color: #39495d;
+            font-size: 13px;
+        }
+
+        .jk-method-section {
+            margin-top: 23px;
+        }
+
+        .jk-method-title {
+            margin-bottom: 13px;
+        }
+
+        .jk-method-title h3 {
+            margin: 0 0 5px;
+            color: #263b55;
+            font-size: 16px;
+        }
+
+        .jk-method-title p {
+            margin: 0;
+            color: #929cab;
+            font-size: 12px;
+        }
+
+        .jk-payment-method-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .jk-payment-method {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-height: 76px;
+            padding: 15px;
+            box-sizing: border-box;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.2s ease;
+        }
+
+        .jk-payment-method:hover {
+            border-color: #8ba1ba;
+            background: #f8fafd;
+        }
+
+        .jk-payment-method:has(input:checked) {
+            border: 1.5px solid #294b70;
+            background: #f1f5fa;
+        }
+
+        .jk-payment-method input {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            accent-color: #294b70;
+        }
+
+        .jk-method-icon {
+            font-size: 23px;
+        }
+
+        .jk-method-info strong {
+            display: block;
+            margin-bottom: 5px;
+            color: #34465c;
+            font-size: 13px;
+        }
+
+        .jk-method-info small {
+            color: #929cab;
+            font-size: 11px;
+        }
+
+        .jk-confirm-payment {
+            width: 100%;
+            margin-top: 20px;
+            padding: 14px 18px;
+            border: none;
+            border-radius: 9px;
+            background: #203f60;
+            color: #fff;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s ease;
+        }
+
+        .jk-confirm-payment:hover {
+            background: #162f4b;
+        }
+
+        .jk-payment-security {
+            margin: 13px 0 0;
+            color: #929cab;
+            font-size: 11px;
+            text-align: center;
+        }
+
+        .jk-payment-empty {
+            padding: 35px 15px;
+            text-align: center;
+        }
+
+        .jk-payment-empty strong {
+            display: block;
+            margin: 10px 0 5px;
+            color: #34465c;
+        }
+
+        .jk-payment-empty p {
+            margin: 0;
+            color: #929cab;
+            font-size: 13px;
+        }
+
+        @media (max-width: 650px) {
+            .jk-payment-summary {
+                padding: 18px;
+            }
+
+            .jk-payment-method-list,
+            .jk-payment-details {
+                grid-template-columns: 1fr;
+            }
+
+            .jk-payment-overview {
+                grid-template-columns: 1fr;
+            }
+
+            .jk-payment-amount {
+                text-align: left;
+            }
+
+            .jk-payment-heading {
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+
+<body class="clamping-page">
+
+<div class="container">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-icon">🚘</div>
+            <h2>SMART CAMPUS<br>PARKING SYSTEM</h2>
+            <p>Jabatan Keselamatan</p>
+        </div>
+
+        <div class="sidebar-menu">
+            <p class="menu-label">MAIN MENU</p>
+
+            <a href="/jkdashboard"><span>▦</span> Dashboard</a>
+            <a href="/occupancy"><span>🅿</span> Parking Occupancy</a>
+            <a href="/grace-periods"><span>◷</span> Grace Period Monitoring</a>
+            <a href="/violations"><span>⚠</span> Violation Management</a>
+            <a href="/clamping"><span>🔒</span> Clamping Management</a>
+            <a href="{{ url_for('jk_payment') }}" class="active">
+                <span>💳</span> Payment Management
+            </a>
+        </div>
+
+        <div class="sidebar-footer">
+            <p>SMART CAMPUS PARKING</p>
+            <small>Security Administration</small>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content clamping-content">
+
+        <button class="mobile-menu-btn" onclick="toggleSidebar()">
+            ☰ Menu
+        </button>
+
+        <!-- Header -->
+        <header class="clamping-header">
+            <div>
+                <p class="clamping-breadcrumb">
+                    JABATAN KESELAMATAN / OPERATIONS
+                </p>
+
+                <h1>Payment Management</h1>
+
+                <p class="clamping-subtitle">
+                    Search vehicle fines and manage outstanding parking payments.
+                </p>
+            </div>
+
+            <div class="clamping-live">
+                <span class="clamping-live-dot"></span>
+                Payment Operations
+            </div>
+        </header>
+
+        <!-- Payment Search -->
+        <section class="clamping-panel">
+
+            <div class="clamping-section-heading">
+                <div>
+                    <div class="clamping-title-line">
+                        <span class="section-indicator pending-indicator"></span>
+                        <h2>Search Vehicle Fine</h2>
+                    </div>
+
+                    <p>Enter a vehicle plate number to find outstanding fines.</p>
+                </div>
+            </div>
+
+            <form action="{{ url_for('jk_payment') }}" method="POST">
+                <div class="plate-search">
+                    <input
+                        type="text"
+                        name="plate_number"
+                        placeholder="Enter vehicle plate number"
+                        value="{{ request.form.get('plate_number', '') }}"
+                        style="text-transform: uppercase;"
+                        required
+                    >
+
+                    <button type="submit" class="clamping-action-btn">
+                        Search Fine
+                    </button>
+                </div>
+            </form>
+
+        </section>
+
+        <!-- Outstanding Fine -->
+        <section class="clamping-panel">
+
+            <div class="clamping-section-heading">
+                <div>
+                    <div class="clamping-title-line">
+                        <span class="section-indicator active-indicator"></span>
+                        <h2>Outstanding Fine</h2>
+                    </div>
+
+                    <p>Review vehicle violation details and process payment.</p>
+                </div>
+            </div>
+
+            {% if violation %}
+
+                <!-- Fine Details Table -->
+                <div class="clamping-table-wrapper">
+                    <table class="clamping-table">
+                        <thead>
+                            <tr>
+                                <th>Plate Number</th>
+                                <th>Role</th>
+                                <th>Violation</th>
+                                <th>Parking Zone</th>
+                                <th>Fine Amount</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr>
+                                <td class="clamping-plate">
+                                    {{ violation.plate_number }}
+                                </td>
+
+                                <td>{{ violation.user_role }}</td>
+
+                                <td>{{ violation.violation_type }}</td>
+
+                                <td>{{ violation.parking_zone }}</td>
+
+                                <td class="clamping-fine">
+                                    RM {{ "%.2f"|format(violation.fine_amount or 0) }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Payment Summary -->
+                <div class="jk-payment-summary">
+
+                    <div class="jk-payment-heading">
+                        <div>
+                            <h2>Payment Summary</h2>
+                            <p>Review the amount and choose a payment method.</p>
+                        </div>
+
+                        <span class="jk-unpaid-label">● Unpaid</span>
+                    </div>
+
+                    <div class="jk-payment-overview">
+
+                        <div>
+                            <span class="jk-payment-caption">
+                                VEHICLE REGISTRATION
+                            </span>
+
+                            <h3 class="jk-payment-plate">
+                                {{ violation.plate_number }}
+                            </h3>
+
+                            <span class="jk-payment-role">
+                                {{ violation.user_role }}
+                            </span>
+                        </div>
+
+                        <div class="jk-payment-amount">
+                            <span class="jk-payment-caption">
+                                TOTAL AMOUNT
+                            </span>
+
+                            <strong>
+                                RM {{ "%.2f"|format(violation.fine_amount or 0) }}
+                            </strong>
+                        </div>
+
+                    </div>
+
+                    <div class="jk-payment-details">
+
+                        <div class="jk-payment-detail">
+                            <span class="jk-payment-caption">
+                                VIOLATION TYPE
+                            </span>
+
+                            <strong>{{ violation.violation_type }}</strong>
+                        </div>
+
+                        <div class="jk-payment-detail">
+                            <span class="jk-payment-caption">
+                                PARKING ZONE
+                            </span>
+
+                            <strong>{{ violation.parking_zone }}</strong>
+                        </div>
+
+                    </div>
+
+                    <!-- Payment Method Form -->
+                    <form action="{{ url_for('jk_create_payment') }}" method="POST">
+
+                        <input
+                            type="hidden"
+                            name="violation_id"
+                            value="{{ violation.violation_id }}"
+                        >
+
+                        <div class="jk-method-section">
+
+                            <div class="jk-method-title">
+                                <h3>Select Payment Method</h3>
+                                <p>Choose one of the available payment options.</p>
+                            </div>
+
+                            <div class="jk-payment-method-list">
+
+                                <label class="jk-payment-method">
+                                    <input
+                                        type="radio"
+                                        name="payment_method"
+                                        value="Online Banking"
+                                        required
+                                    >
+
+                                    <span class="jk-method-icon">🏦</span>
+
+                                    <span class="jk-method-info">
+                                        <strong>Online Banking</strong>
+                                        <small>Pay securely through FPX</small>
+                                    </span>
+                                </label>
+
+                                <label class="jk-payment-method">
+                                    <input
+                                        type="radio"
+                                        name="payment_method"
+                                        value="Card"
+                                    >
+
+                                    <span class="jk-method-icon">💳</span>
+
+                                    <span class="jk-method-info">
+                                        <strong>Debit / Credit Card</strong>
+                                        <small>Visa or Mastercard</small>
+                                    </span>
+                                </label>
+
+                            </div>
+
+                        </div>
+
+                        <button type="submit" class="jk-confirm-payment">
+                            Confirm Payment &nbsp; →
+                        </button>
+
+                    </form>
+
+                    <p class="jk-payment-security">
+                        🔒 Simulated payment gateway for academic demonstration.
+                    </p>
+
+                </div>
+
+            {% else %}
+
+                {% if request.method == 'POST' %}
+
+                    <div class="clamping-empty">
+                        <span>!</span>
+                        <strong>No outstanding fine found</strong>
+                        <p>
+                            No unpaid clamped violation was found for this vehicle.
+                        </p>
+                    </div>
+
+                {% else %}
+
+                    <div class="clamping-empty">
+                        <span>💳</span>
+                        <strong>No vehicle searched</strong>
+                        <p>
+                            Enter a vehicle plate number above to search for an outstanding fine.
+                        </p>
+                    </div>
+
+                {% endif %}
+
+            {% endif %}
+
+        </section>
+
+        <footer class="clamping-footer">
+            Smart Campus Parking System · Jabatan Keselamatan
+        </footer>
+
+    </main>
+</div>
+
+<script>
+    function toggleSidebar() {
+        document.querySelector(".sidebar").classList.toggle("show");
+    }
+</script>
+
+</body>
+</html>

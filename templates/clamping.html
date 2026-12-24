@@ -23,11 +23,12 @@
         <div class="sidebar-menu">
             <p class="menu-label">MAIN MENU</p>
 
-            <a href="/"><span>▦</span> Dashboard</a>
+            <a href="/jkdashboard"><span>▦</span> Dashboard</a>
             <a href="/occupancy"><span>🅿</span> Parking Occupancy</a>
             <a href="/grace-periods"><span>◷</span> Grace Period Monitoring</a>
             <a href="/violations"><span>⚠</span> Violation Management</a>
             <a href="/clamping" class="active"><span>🔒</span> Clamping Management</a>
+            <a href="{{ url_for('jk_payment') }}"><span>💳</span>Payment Management</a>
         </div>
 
         <div class="sidebar-footer">

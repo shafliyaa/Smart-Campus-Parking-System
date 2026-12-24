@@ -70,29 +70,12 @@
                     </form>
 
 
-                    {% else %}
-
-                        <p>Enter your vehicle plate number to check for outstanding fines.</p>
-
-                        <form action="{{ url_for('payment') }}" method="POST">
-
-                            <div class="plate-search">
-                                <input
-                                    type="text"
-                                    name="plate_number"
-                                    placeholder="Enter vehicle plate number"
-                                    required
-                                    style="text-transform: uppercase;"
-                                >
-
-                                <button type="submit" class="pay-button">
-                                    Search Fine
-                                </button>
-                            </div>
-
-                        </form>
-
-                    {% endif %}
+            {% else %}
+                <p>You currently have no outstanding parking fines.</p>
+            {% endif %}
+            <a href="/frontend/dashboard.html" class="back-button">
+                ← Back to Dashboard
+            </a>
 
 
                 <p><small>

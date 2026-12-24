@@ -82,7 +82,7 @@ loginForm.addEventListener("submit", async function(event) {
                     "true"
                 );
 
-                window.location.href = "jk-dashboard.html";
+                window.location.href = "/jkdashboard"; //use the ONE THAT JK DASHBOARD SHAFIQA MADE 
 
             } else {
 
