@@ -61,7 +61,7 @@ def jkdashboard():
         violation_type, violation_time
         FROM parking_violations
         WHERE violation_status = 'Pending'
-        AND violation_type = 'Unauthorized parking'
+        AND violation_type LIKE 'Unauthorized parking%'
         ORDER BY violation_time DESC
     """)
     clamping_vehicles = cursor.fetchall()
@@ -86,6 +86,55 @@ def jkdashboard():
         final_warnings=final_warnings,
         clamping_vehicles=clamping_vehicles
     )
+
+
+
+@app.route("/api/jk/violation-alerts", methods=["GET"])
+def api_jk_violation_alerts():
+    """Return recent pending violations for live JK dashboard warnings."""
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+    try:
+        cursor.execute("""
+            SELECT
+                violation_id,
+                plate_number,
+                user_role,
+                parking_zone,
+                violation_type,
+                violation_time,
+                violation_status
+            FROM parking_violations
+            WHERE violation_status = 'Pending'
+              AND violation_time >= NOW() - INTERVAL 24 HOUR
+            ORDER BY violation_time DESC
+            LIMIT 50
+        """)
+        rows = cursor.fetchall()
+
+        alerts = []
+        for row in rows:
+            event_time = row.get("violation_time")
+            alerts.append({
+                "violation_id": row["violation_id"],
+                "plate_number": row["plate_number"],
+                "user_role": row["user_role"],
+                "parking_zone": row["parking_zone"],
+                "violation_type": row["violation_type"],
+                "violation_time": (
+                    event_time.isoformat(sep=" ", timespec="seconds")
+                    if event_time else None
+                ),
+                "violation_status": row["violation_status"]
+            })
+
+        return jsonify({
+            "alerts": alerts,
+            "count": len(alerts)
+        })
+    finally:
+        cursor.close()
+        db.close()
 
 
 @app.route("/enforcement", methods=["GET", "POST"])

@@ -118,6 +118,24 @@
 
             <div class="alert-grid">
 
+                <!-- Live Camera Violation Alerts -->
+                <div class="alert-panel clamping-panel">
+                    <div class="alert-panel-header">
+                        <div class="alert-heading-icon">📷</div>
+                        <div>
+                            <h3>Live Camera Violation Alerts</h3>
+                            <p>Pending violations detected by the camera system</p>
+                        </div>
+                        <span class="alert-count" id="camera-alert-count">0</span>
+                    </div>
+                    <div id="camera-violation-alerts" aria-live="polite">
+                        <div class="empty-alert">
+                            <span>✓</span>
+                            <p>Checking for camera violation alerts...</p>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Final Warnings -->
                 <div class="alert-panel final-panel">
                     <div class="alert-panel-header">
@@ -170,19 +188,19 @@
                         {% for vehicle in clamping_vehicles %}
                             <div class="vehicle-alert">
                                 <div class="vehicle-alert-title">
-                                    <strong>{{ vehicle[0] }}</strong>
-                                    <span class="clamp-status">CLAMP REQUIRED</span>
+                                    <strong>{{ vehicle[1] }}</strong>
+                                    <span class="clamp-status">PENDING REVIEW</span>
                                 </div>
 
                                 <div class="vehicle-details">
-                                    <p><span>Role</span>{{ vehicle[1] }}</p>
-                                    <p><span>Zone</span>{{ vehicle[2] }}</p>
-                                    <p><span>Violation</span>{{ vehicle[3] }}</p>
-                                    <p><span>Time</span>{{ vehicle[4] }}</p>
+                                    <p><span>Role</span>{{ vehicle[2] }}</p>
+                                    <p><span>Zone</span>{{ vehicle[3] }}</p>
+                                    <p><span>Violation</span>{{ vehicle[4] }}</p>
+                                    <p><span>Time</span>{{ vehicle[5] }}</p>
                                 </div>
 
                                 <p class="alert-message">
-                                    Action required: Physically clamp this vehicle.
+                                    Review the evidence and violation details before taking enforcement action.
                                 </p>
                             </div>
                         {% endfor %}
@@ -207,6 +225,63 @@
 function toggleSidebar() {
     document.getElementById("sidebar").classList.toggle("show");
 }
+
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+        '"': "&quot;", "'": "&#39;"
+    })[char]);
+}
+
+async function refreshCameraViolationAlerts() {
+    const container = document.getElementById("camera-violation-alerts");
+    const count = document.getElementById("camera-alert-count");
+
+    try {
+        const response = await fetch("/api/jk/violation-alerts", {
+            headers: { "Accept": "application/json" },
+            cache: "no-store"
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const data = await response.json();
+        const alerts = data.alerts || [];
+        count.textContent = alerts.length;
+
+        if (!alerts.length) {
+            container.innerHTML = `
+                <div class="empty-alert">
+                    <span>✓</span>
+                    <p>No pending camera violation alerts.</p>
+                </div>`;
+            return;
+        }
+
+        container.innerHTML = alerts.map(alert => `
+            <div class="vehicle-alert" data-violation-id="${Number(alert.violation_id)}">
+                <div class="vehicle-alert-title">
+                    <strong>${escapeHtml(alert.plate_number)}</strong>
+                    <span class="clamp-status">WARNING · PENDING</span>
+                </div>
+                <div class="vehicle-details">
+                    <p><span>Role</span>${escapeHtml(alert.user_role)}</p>
+                    <p><span>Zone</span>${escapeHtml(alert.parking_zone)}</p>
+                    <p><span>Violation</span>${escapeHtml(alert.violation_type)}</p>
+                    <p><span>Detected</span>${escapeHtml(alert.violation_time || "Time unavailable")}</p>
+                </div>
+                <p class="alert-message">
+                    Camera enforcement alert. Please review the violation record and evidence.
+                </p>
+                <a href="/violations">Open violation management →</a>
+            </div>
+        `).join("");
+    } catch (error) {
+        console.error("Unable to refresh camera violation alerts:", error);
+    }
+}
+
+refreshCameraViolationAlerts();
+setInterval(refreshCameraViolationAlerts, 5000);
 </script>
 </body>
 </html>

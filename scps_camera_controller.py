@@ -26,7 +26,7 @@ from enforcement.parking_rules import check_parking
 
 from parking_map_module import (
     get_zone_by_camera,
-    toggle_or_update_slot
+    sync_camera_slot_occupancy
 )
 
 from cctv.video_recorder import convert_to_h264
@@ -42,8 +42,8 @@ CAMERA_NAME = "SCPS_WEBCAM_01"
 
 MOCK_CAMERA_SLOT = "T02"
 
-CAMERA_WIDTH = 640
-CAMERA_HEIGHT = 480
+CAMERA_WIDTH = 1920
+CAMERA_HEIGHT = 1080
 
 # CCTV recording uses the same camera stream as live analysis.
 CCTV_CAMERA_ID = CAMERA_NAME
@@ -567,9 +567,11 @@ def run_live_camera(camera_index=0):
 
                     try:
 
-                        toggle_or_update_slot(
-                            MOCK_CAMERA_SLOT,
-                            new_status=desired_slot_status
+                        sync_camera_slot_occupancy(
+                            slot_id=MOCK_CAMERA_SLOT,
+                            location_name=camera_location,
+                            zone_role=camera_zone_role,
+                            status=desired_slot_status
                         )
 
                         parking_slot_status = desired_slot_status
@@ -834,9 +836,11 @@ def run_live_camera(camera_index=0):
 
                                         try:
 
-                                            toggle_or_update_slot(
-                                                MOCK_CAMERA_SLOT,
-                                                new_status="Occupied",
+                                            sync_camera_slot_occupancy(
+                                                slot_id=MOCK_CAMERA_SLOT,
+                                                location_name=camera_location,
+                                                zone_role=camera_zone_role,
+                                                status="Occupied",
                                                 plate_number=plate_candidate
                                             )
 
@@ -845,7 +849,7 @@ def run_live_camera(camera_index=0):
                                             print(
                                                 "Parking Map: "
                                                 "Verified plate associated "
-                                                "with CS-02."
+                                                f"with {MOCK_CAMERA_SLOT}."
                                             )
 
                                         except Exception as error:
