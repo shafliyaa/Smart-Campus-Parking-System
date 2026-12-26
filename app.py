@@ -1,14 +1,37 @@
-from computer_vision.synthetic_format import validate_synthetic_format
 import json
-from pathlib import Path
-from flask import Flask, render_template, request, redirect, url_for, jsonify, send_from_directory, session 
-from werkzeug.security import generate_password_hash, check_password_hash
-from main import enforce_parking, load_grace_periods, automatic_grace_monitor
+import re
+import tempfile
 import threading
+
+from pathlib import Path
+from datetime import datetime, timedelta
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    jsonify,
+    send_from_directory,
+    send_file,
+    abort,
+    session
+)
+
+from werkzeug.exceptions import HTTPException
+from werkzeug.security import generate_password_hash, check_password_hash
+
+from computer_vision.synthetic_format import validate_synthetic_format
+from main import enforce_parking, load_grace_periods, automatic_grace_monitor
 from database import connect_db
 from enforcement.violations import update_violations, delete_violation
-from datetime import datetime, timedelta
-from parking_map_module import get_campus_map_status, toggle_or_update_slot, send_student_expiry_email
+from parking_map_module import (
+    get_campus_map_status,
+    toggle_or_update_slot,
+    send_student_expiry_email
+)
+
 import secrets
 
 app = Flask(__name__)
@@ -1210,6 +1233,257 @@ def jk_create_payment():
     finally:
         cursor.close()
         db.close()
+
+
+
+# ============================================================
+# CCTV RECORDING MANAGEMENT
+# Video chunks are stored in TiDB Cloud; a temporary local
+# reconstruction is created only when the browser requests playback.
+# ============================================================
+
+@app.route("/cctv")
+@app.route("/cctv/recordings")
+def cctv_dashboard():
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                recording_id,
+                camera_id,
+                start_time,
+                end_time,
+                duration_seconds,
+                total_chunks,
+                total_size_bytes,
+                recording_status,
+                created_at
+            FROM cctv_recordings
+            ORDER BY start_time DESC, recording_id DESC
+            LIMIT 100
+        """)
+        recordings = cursor.fetchall()
+
+        cursor.execute("""
+            SELECT
+                event_id,
+                camera_id,
+                plate_number,
+                movement_type,
+                event_time,
+                confidence,
+                recording_id
+            FROM vehicle_movement_events
+            ORDER BY event_time DESC, event_id DESC
+            LIMIT 100
+        """)
+        movements = cursor.fetchall()
+
+        cursor.execute("SELECT COUNT(*) AS total FROM cctv_recordings")
+        total_recordings = cursor.fetchone()["total"]
+
+        cursor.execute("""
+            SELECT COALESCE(SUM(total_size_bytes), 0) AS total_bytes
+            FROM cctv_recordings
+            WHERE recording_status = 'COMPLETED'
+        """)
+        total_storage_bytes = cursor.fetchone()["total_bytes"] or 0
+
+        return render_template(
+            "cctv.html",
+            recordings=recordings,
+            movements=movements,
+            total_recordings=total_recordings,
+            total_storage_bytes=total_storage_bytes,
+            active_view="recordings"
+        )
+
+    except Exception:
+        app.logger.exception("CCTV dashboard retrieval failed.")
+        return render_template(
+            "cctv.html",
+            recordings=[],
+            movements=[],
+            total_recordings=0,
+            total_storage_bytes=0,
+            active_view="recordings",
+            error_message="Unable to retrieve CCTV records from the database."
+        ), 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if db is not None:
+            db.close()
+
+
+@app.route("/cctv/movements")
+def cctv_movements():
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                event_id,
+                camera_id,
+                plate_number,
+                movement_type,
+                event_time,
+                confidence,
+                recording_id
+            FROM vehicle_movement_events
+            ORDER BY event_time DESC, event_id DESC
+            LIMIT 500
+        """)
+        movements = cursor.fetchall()
+
+        cursor.execute("""
+            SELECT
+                recording_id,
+                camera_id,
+                start_time,
+                end_time,
+                duration_seconds,
+                total_chunks,
+                total_size_bytes,
+                recording_status,
+                created_at
+            FROM cctv_recordings
+            ORDER BY start_time DESC, recording_id DESC
+            LIMIT 100
+        """)
+        recordings = cursor.fetchall()
+
+        cursor.execute("SELECT COUNT(*) AS total FROM cctv_recordings")
+        total_recordings = cursor.fetchone()["total"]
+
+        cursor.execute("""
+            SELECT COALESCE(SUM(total_size_bytes), 0) AS total_bytes
+            FROM cctv_recordings
+            WHERE recording_status = 'COMPLETED'
+        """)
+        total_storage_bytes = cursor.fetchone()["total_bytes"] or 0
+
+        return render_template(
+            "cctv.html",
+            recordings=recordings,
+            movements=movements,
+            total_recordings=total_recordings,
+            total_storage_bytes=total_storage_bytes,
+            active_view="movements"
+        )
+
+    except Exception:
+        app.logger.exception("CCTV movement retrieval failed.")
+        return "Unable to retrieve CCTV movement history.", 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if db is not None:
+            db.close()
+
+
+@app.route("/cctv/play/<int:recording_id>")
+def play_cctv_recording(recording_id):
+    """
+    Rebuild the requested MP4 from TiDB BLOB chunks into a temporary
+    playback cache. The database remains the permanent video store.
+    Flask serves the reconstructed file with HTTP range support.
+    """
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                recording_id,
+                camera_id,
+                total_chunks,
+                total_size_bytes,
+                recording_status
+            FROM cctv_recordings
+            WHERE recording_id = %s
+            LIMIT 1
+        """, (recording_id,))
+        recording = cursor.fetchone()
+
+        if not recording:
+            abort(404, description="CCTV recording not found.")
+
+        if recording["recording_status"] != "COMPLETED":
+            abort(409, description="This recording is not ready for playback.")
+
+        cursor.execute("""
+            SELECT chunk_index, chunk_data, chunk_size
+            FROM cctv_video_chunks
+            WHERE recording_id = %s
+            ORDER BY chunk_index ASC
+        """, (recording_id,))
+        chunks = cursor.fetchall()
+
+        expected_chunks = int(recording["total_chunks"] or 0)
+        if expected_chunks < 1 or len(chunks) != expected_chunks:
+            raise ValueError("The stored video chunk count does not match its metadata.")
+
+        playback_dir = Path(tempfile.gettempdir()) / "scps_cctv_playback"
+        playback_dir.mkdir(parents=True, exist_ok=True)
+        playback_path = playback_dir / f"recording_{recording_id}.mp4"
+
+        total_written = 0
+
+        with playback_path.open("wb") as video_file:
+            for expected_index, chunk in enumerate(chunks):
+                chunk_data = chunk["chunk_data"]
+
+                if int(chunk["chunk_index"]) != expected_index:
+                    raise ValueError("The video chunks are missing or out of order.")
+
+                if chunk_data is None or len(chunk_data) != int(chunk["chunk_size"]):
+                    raise ValueError(f"Video chunk {expected_index} failed its size check.")
+
+                video_file.write(chunk_data)
+                total_written += len(chunk_data)
+
+        expected_size = int(recording["total_size_bytes"] or 0)
+        if total_written != expected_size:
+            playback_path.unlink(missing_ok=True)
+            raise ValueError("The reconstructed video size does not match the database metadata.")
+
+        camera_id = re.sub(r"[^A-Za-z0-9_-]", "_", str(recording["camera_id"]))
+        return send_file(
+            playback_path,
+            mimetype="video/mp4",
+            as_attachment=False,
+            download_name=f"{camera_id}_recording_{recording_id}.mp4",
+            conditional=True,
+            max_age=0
+        )
+
+    except HTTPException:
+        raise
+    except Exception:
+        app.logger.exception("CCTV playback failed for recording %s.", recording_id)
+        raise
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if db is not None:
+            db.close()
+
 
 
 if __name__ == "__main__":
