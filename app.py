@@ -41,6 +41,14 @@ app.secret_key = "wae1234"
 def index():
     return render_template("index.html")
 
+@app.route("/dashboard")
+def dashboard_page():
+
+    if "user_id" not in session:
+        return redirect(url_for("index"))
+
+    return redirect("/frontend/dashboard.html")
+
 @app.route("/frontend/<path:filename>")
 def serve_frontend(filename):
     return send_from_directory("frontend", filename)
@@ -609,6 +617,48 @@ def payment():
         violation=violation
     )
 
+@app.route("/api/unpaid-violation", methods=["GET"])
+def api_unpaid_violation():
+
+    if "user_id" not in session:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please log in first."
+        }), 401
+
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT v.violation_id, v.fine_amount
+            FROM parking_violations v
+            JOIN vehicles car
+                ON UPPER(car.plate_number) = UPPER(v.plate_number)
+            WHERE car.user_id = %s
+              AND v.user_role = 'Student'
+              AND v.violation_status = 'Clamped'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM fine_payments fp
+                  WHERE fp.violation_id = v.violation_id
+                    AND fp.payment_status = 'Paid'
+              )
+            ORDER BY v.violation_time DESC
+            LIMIT 1
+        """, (session["user_id"],))
+
+        violation = cursor.fetchone()
+
+        return jsonify({
+            "status": "SUCCESS",
+            "has_unpaid_violation": violation is not None
+        }), 200
+
+    finally:
+        cursor.close()
+        db.close()
+
 
 @app.route("/create-payment", methods=["POST"])
 def create_payment():
@@ -907,6 +957,7 @@ def api_toggle_slot(slot_id):
     return jsonify({"status": "updated", "slot_id": slot_id})
 
 
+
 @app.route("/api/register", methods=["POST"])
 def api_register():
 
@@ -922,12 +973,11 @@ def api_register():
     email = str(data.get("email", "")).strip().lower()
     password = str(data.get("password", ""))
     role = str(data.get("role", "")).strip()
-    plate = str(data.get("plate", "")).strip().upper()
     matric = str(data.get("matricNumber", "")).strip()
     faculty = str(data.get("faculty", "")).strip()
 
     # Validate required fields
-    if not all([fullname, email, password, role, plate, faculty]):
+    if not all([fullname, email, password, role, faculty]):
         return jsonify({
             "status": "ERROR",
             "message": "Please complete all required fields."
@@ -970,22 +1020,10 @@ def api_register():
                 "message": "This email is already registered."
             }), 409
 
-        # Check duplicate vehicle plate
-        cursor.execute(
-            "SELECT vehicle_id FROM vehicles WHERE plate_number = %s",
-            (plate,)
-        )
-
-        if cursor.fetchone():
-            return jsonify({
-                "status": "ERROR",
-                "message": "This vehicle plate is already registered."
-            }), 409
-
         # Encrypt password
         password_hash = generate_password_hash(password)
 
-        # Save user
+        # Save user account only
         cursor.execute("""
             INSERT INTO users (
                 full_name,
@@ -1004,17 +1042,6 @@ def api_register():
             matric if role == "Student" else None,
             faculty
         ))
-
-        user_id = cursor.lastrowid
-
-        # Save vehicle
-        cursor.execute("""
-            INSERT INTO vehicles (
-                user_id,
-                plate_number
-            )
-            VALUES (%s, %s)
-        """, (user_id, plate))
 
         db.commit()
 
@@ -1040,7 +1067,6 @@ def api_register():
 
         if db is not None:
             db.close()
-
 
 @app.route("/api/login", methods=["POST"])
 def api_login():
@@ -1132,20 +1158,92 @@ def api_login():
         if db is not None:
             db.close()
 
-@app.route("/api/my-vehicle", methods=["GET"])
-def my_vehicle():
+
+
+@app.route("/api/profile", methods=["GET"])
+def api_profile():
+
     if "user_id" not in session:
         return jsonify({
             "status": "ERROR",
             "message": "Please log in first."
         }), 401
 
-    db = connect_db()
-    cursor = db.cursor()
+    db = None
+    cursor = None
 
     try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
         cursor.execute("""
-            SELECT plate_number
+            SELECT
+                full_name,
+                email,
+                role,
+                matric_number,
+                faculty
+            FROM users
+            WHERE user_id = %s
+        """, (session["user_id"],))
+
+        user = cursor.fetchone()
+
+        if not user:
+            return jsonify({
+                "status": "ERROR",
+                "message": "User not found."
+            }), 404
+
+        return jsonify({
+            "status": "SUCCESS",
+            "fullname": user["full_name"],
+            "name": user["full_name"],
+            "email": user["email"],
+            "role": user["role"],
+            "matricNumber": user["matric_number"],
+            "faculty": user["faculty"]
+        }), 200
+
+    except Exception:
+        app.logger.exception("Profile API error.")
+
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to load profile."
+        }), 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if db is not None:
+            db.close()
+
+
+@app.route("/api/my-vehicle", methods=["GET"])
+def get_my_vehicle():
+
+    if "user_id" not in session:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please log in first."
+        }), 401
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                plate_number,
+                vehicle_type,
+                vehicle_brand,
+                vehicle_model,
+                vehicle_color
             FROM vehicles
             WHERE user_id = %s
             LIMIT 1
@@ -1156,17 +1254,134 @@ def my_vehicle():
         if not vehicle:
             return jsonify({
                 "status": "ERROR",
-                "message": "No vehicle registered."
+                "message": "No registered vehicle found."
             }), 404
 
         return jsonify({
             "status": "SUCCESS",
-            "plate_number": vehicle[0]
+            "plate_number": vehicle["plate_number"],
+            "vehicle_type": vehicle["vehicle_type"],
+            "vehicle_brand": vehicle["vehicle_brand"],
+            "vehicle_model": vehicle["vehicle_model"],
+            "vehicle_color": vehicle["vehicle_color"]
         }), 200
 
+    except Exception as e:
+        print("Get vehicle error:", e)
+
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to retrieve vehicle information."
+        }), 500
+
     finally:
-        cursor.close()
-        db.close()
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
+
+
+@app.route("/api/register-vehicle", methods=["POST"])
+def register_vehicle():
+    if "user_id" not in session:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please log in first."
+        }), 401
+
+    data = request.get_json() or {}
+
+    plate = str(data.get("plate_number", "")).strip().upper()
+    vehicle_type = str(data.get("vehicle_type", "")).strip()
+    vehicle_brand = str(data.get("vehicle_brand", "")).strip()
+    vehicle_model = str(data.get("vehicle_model", "")).strip()
+    vehicle_color = str(data.get("vehicle_color", "")).strip()
+
+    if not plate:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Vehicle plate number is required."
+        }), 400
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor()
+
+        # Check whether this plate is already registered
+        cursor.execute("""
+            SELECT vehicle_id
+            FROM vehicles
+            WHERE plate_number = %s
+        """, (plate,))
+
+        if cursor.fetchone():
+            return jsonify({
+                "status": "ERROR",
+                "message": "This vehicle plate is already registered."
+            }), 409
+
+        # Register vehicle under the logged-in user
+        cursor.execute("""
+            INSERT INTO vehicles (
+                user_id,
+                plate_number,
+                vehicle_type,
+                vehicle_brand,
+                vehicle_model,
+                vehicle_color
+            )
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (
+            session["user_id"],
+            plate,
+            vehicle_type or None,
+            vehicle_brand or None,
+            vehicle_model or None,
+            vehicle_color or None
+        ))
+
+        db.commit()
+
+        return jsonify({
+            "status": "SUCCESS",
+            "message": "Vehicle registered successfully."
+        }), 201
+
+    except Exception as e:
+        if db:
+            db.rollback()
+
+        print("Vehicle registration error:", e)
+
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to register vehicle."
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+        if db:
+            db.close()
+
+@app.route("/notifications")
+def notifications_page():
+    if "user_id" not in session:
+        return redirect(url_for("index"))
+
+    return redirect("/frontend/notifications.html")
+
+
+@app.route("/profile")
+def profile_page():
+    if "user_id" not in session:
+        return redirect(url_for("index"))
+
+    return redirect("/frontend/profile.html")
 
 @app.route("/jk-payment", methods=["GET", "POST"])
 def jk_payment():
