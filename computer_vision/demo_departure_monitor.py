@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from database import connect_db
+from enforcement import cancel_grace_period
 
 def start_demo_grace_period(demo_vehicle_id, slot_id):
     """
@@ -104,6 +105,9 @@ def monitor_demo_departure(grace_record):
         grace_record,
         slot_status
     )
+
+    if result == "DEPARTURE_DETECTED":
+        cancel_grace_period(grace_record["demo_vehicle_id"])
 
     print(
         f"Demo vehicle: {grace_record['demo_vehicle_id']} | "
