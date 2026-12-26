@@ -43,7 +43,6 @@ registerForm.addEventListener("submit", async function(event) {
     const password = document.getElementById("password").value;
     const confirmPassword = document.getElementById("confirmPassword").value;
     const role = roleInput.value;
-    const plate = document.getElementById("plate").value.trim().toUpperCase();
     const matricNumber = matricInput.value.trim();
     const faculty = facultyInput.value.trim();
 
@@ -90,7 +89,6 @@ registerForm.addEventListener("submit", async function(event) {
                 email: email,
                 password: password,
                 role: role,
-                plate: plate,
                 matricNumber: matricNumber,
                 faculty: faculty
             })

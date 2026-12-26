@@ -1,14 +1,37 @@
-from computer_vision.synthetic_format import validate_synthetic_format
 import json
-from pathlib import Path
-from flask import Flask, render_template, request, redirect, url_for, jsonify, send_from_directory, session 
-from werkzeug.security import generate_password_hash, check_password_hash
-from main import enforce_parking, load_grace_periods, automatic_grace_monitor
+import re
+import tempfile
 import threading
+
+from pathlib import Path
+from datetime import datetime, timedelta
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    jsonify,
+    send_from_directory,
+    send_file,
+    abort,
+    session
+)
+
+from werkzeug.exceptions import HTTPException
+from werkzeug.security import generate_password_hash, check_password_hash
+
+from computer_vision.synthetic_format import validate_synthetic_format
+from main import enforce_parking, load_grace_periods, automatic_grace_monitor
 from database import connect_db
 from enforcement.violations import update_violations, delete_violation
-from datetime import datetime, timedelta
-from parking_map_module import get_campus_map_status, toggle_or_update_slot, send_student_expiry_email
+from parking_map_module import (
+    get_campus_map_status,
+    toggle_or_update_slot,
+    send_student_expiry_email
+)
+
 import secrets
 
 app = Flask(__name__)
@@ -17,6 +40,14 @@ app.secret_key = "wae1234"
 @app.route("/")
 def index():
     return render_template("index.html")
+
+@app.route("/dashboard")
+def dashboard_page():
+
+    if "user_id" not in session:
+        return redirect(url_for("index"))
+
+    return redirect("/frontend/dashboard.html")
 
 @app.route("/frontend/<path:filename>")
 def serve_frontend(filename):
@@ -38,7 +69,7 @@ def jkdashboard():
         violation_type, violation_time
         FROM parking_violations
         WHERE violation_status = 'Pending'
-        AND violation_type = 'Unauthorized parking'
+        AND violation_type LIKE 'Unauthorized parking%'
         ORDER BY violation_time DESC
     """)
     clamping_vehicles = cursor.fetchall()
@@ -63,6 +94,55 @@ def jkdashboard():
         final_warnings=final_warnings,
         clamping_vehicles=clamping_vehicles
     )
+
+
+
+@app.route("/api/jk/violation-alerts", methods=["GET"])
+def api_jk_violation_alerts():
+    """Return recent pending violations for live JK dashboard warnings."""
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+    try:
+        cursor.execute("""
+            SELECT
+                violation_id,
+                plate_number,
+                user_role,
+                parking_zone,
+                violation_type,
+                violation_time,
+                violation_status
+            FROM parking_violations
+            WHERE violation_status = 'Pending'
+              AND violation_time >= NOW() - INTERVAL 24 HOUR
+            ORDER BY violation_time DESC
+            LIMIT 50
+        """)
+        rows = cursor.fetchall()
+
+        alerts = []
+        for row in rows:
+            event_time = row.get("violation_time")
+            alerts.append({
+                "violation_id": row["violation_id"],
+                "plate_number": row["plate_number"],
+                "user_role": row["user_role"],
+                "parking_zone": row["parking_zone"],
+                "violation_type": row["violation_type"],
+                "violation_time": (
+                    event_time.isoformat(sep=" ", timespec="seconds")
+                    if event_time else None
+                ),
+                "violation_status": row["violation_status"]
+            })
+
+        return jsonify({
+            "alerts": alerts,
+            "count": len(alerts)
+        })
+    finally:
+        cursor.close()
+        db.close()
 
 
 @app.route("/enforcement", methods=["GET", "POST"])
@@ -537,6 +617,48 @@ def payment():
         violation=violation
     )
 
+@app.route("/api/unpaid-violation", methods=["GET"])
+def api_unpaid_violation():
+
+    if "user_id" not in session:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please log in first."
+        }), 401
+
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT v.violation_id, v.fine_amount
+            FROM parking_violations v
+            JOIN vehicles car
+                ON UPPER(car.plate_number) = UPPER(v.plate_number)
+            WHERE car.user_id = %s
+              AND v.user_role = 'Student'
+              AND v.violation_status = 'Clamped'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM fine_payments fp
+                  WHERE fp.violation_id = v.violation_id
+                    AND fp.payment_status = 'Paid'
+              )
+            ORDER BY v.violation_time DESC
+            LIMIT 1
+        """, (session["user_id"],))
+
+        violation = cursor.fetchone()
+
+        return jsonify({
+            "status": "SUCCESS",
+            "has_unpaid_violation": violation is not None
+        }), 200
+
+    finally:
+        cursor.close()
+        db.close()
+
 
 @app.route("/create-payment", methods=["POST"])
 def create_payment():
@@ -835,6 +957,7 @@ def api_toggle_slot(slot_id):
     return jsonify({"status": "updated", "slot_id": slot_id})
 
 
+
 @app.route("/api/register", methods=["POST"])
 def api_register():
 
@@ -850,12 +973,11 @@ def api_register():
     email = str(data.get("email", "")).strip().lower()
     password = str(data.get("password", ""))
     role = str(data.get("role", "")).strip()
-    plate = str(data.get("plate", "")).strip().upper()
     matric = str(data.get("matricNumber", "")).strip()
     faculty = str(data.get("faculty", "")).strip()
 
     # Validate required fields
-    if not all([fullname, email, password, role, plate, faculty]):
+    if not all([fullname, email, password, role, faculty]):
         return jsonify({
             "status": "ERROR",
             "message": "Please complete all required fields."
@@ -898,22 +1020,10 @@ def api_register():
                 "message": "This email is already registered."
             }), 409
 
-        # Check duplicate vehicle plate
-        cursor.execute(
-            "SELECT vehicle_id FROM vehicles WHERE plate_number = %s",
-            (plate,)
-        )
-
-        if cursor.fetchone():
-            return jsonify({
-                "status": "ERROR",
-                "message": "This vehicle plate is already registered."
-            }), 409
-
         # Encrypt password
         password_hash = generate_password_hash(password)
 
-        # Save user
+        # Save user account only
         cursor.execute("""
             INSERT INTO users (
                 full_name,
@@ -932,17 +1042,6 @@ def api_register():
             matric if role == "Student" else None,
             faculty
         ))
-
-        user_id = cursor.lastrowid
-
-        # Save vehicle
-        cursor.execute("""
-            INSERT INTO vehicles (
-                user_id,
-                plate_number
-            )
-            VALUES (%s, %s)
-        """, (user_id, plate))
 
         db.commit()
 
@@ -968,7 +1067,6 @@ def api_register():
 
         if db is not None:
             db.close()
-
 
 @app.route("/api/login", methods=["POST"])
 def api_login():
@@ -1060,20 +1158,92 @@ def api_login():
         if db is not None:
             db.close()
 
-@app.route("/api/my-vehicle", methods=["GET"])
-def my_vehicle():
+
+
+@app.route("/api/profile", methods=["GET"])
+def api_profile():
+
     if "user_id" not in session:
         return jsonify({
             "status": "ERROR",
             "message": "Please log in first."
         }), 401
 
-    db = connect_db()
-    cursor = db.cursor()
+    db = None
+    cursor = None
 
     try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
         cursor.execute("""
-            SELECT plate_number
+            SELECT
+                full_name,
+                email,
+                role,
+                matric_number,
+                faculty
+            FROM users
+            WHERE user_id = %s
+        """, (session["user_id"],))
+
+        user = cursor.fetchone()
+
+        if not user:
+            return jsonify({
+                "status": "ERROR",
+                "message": "User not found."
+            }), 404
+
+        return jsonify({
+            "status": "SUCCESS",
+            "fullname": user["full_name"],
+            "name": user["full_name"],
+            "email": user["email"],
+            "role": user["role"],
+            "matricNumber": user["matric_number"],
+            "faculty": user["faculty"]
+        }), 200
+
+    except Exception:
+        app.logger.exception("Profile API error.")
+
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to load profile."
+        }), 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if db is not None:
+            db.close()
+
+
+@app.route("/api/my-vehicle", methods=["GET"])
+def get_my_vehicle():
+
+    if "user_id" not in session:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please log in first."
+        }), 401
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                plate_number,
+                vehicle_type,
+                vehicle_brand,
+                vehicle_model,
+                vehicle_color
             FROM vehicles
             WHERE user_id = %s
             LIMIT 1
@@ -1084,17 +1254,134 @@ def my_vehicle():
         if not vehicle:
             return jsonify({
                 "status": "ERROR",
-                "message": "No vehicle registered."
+                "message": "No registered vehicle found."
             }), 404
 
         return jsonify({
             "status": "SUCCESS",
-            "plate_number": vehicle[0]
+            "plate_number": vehicle["plate_number"],
+            "vehicle_type": vehicle["vehicle_type"],
+            "vehicle_brand": vehicle["vehicle_brand"],
+            "vehicle_model": vehicle["vehicle_model"],
+            "vehicle_color": vehicle["vehicle_color"]
         }), 200
 
+    except Exception as e:
+        print("Get vehicle error:", e)
+
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to retrieve vehicle information."
+        }), 500
+
     finally:
-        cursor.close()
-        db.close()
+        if cursor:
+            cursor.close()
+
+        if db:
+            db.close()
+
+
+@app.route("/api/register-vehicle", methods=["POST"])
+def register_vehicle():
+    if "user_id" not in session:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please log in first."
+        }), 401
+
+    data = request.get_json() or {}
+
+    plate = str(data.get("plate_number", "")).strip().upper()
+    vehicle_type = str(data.get("vehicle_type", "")).strip()
+    vehicle_brand = str(data.get("vehicle_brand", "")).strip()
+    vehicle_model = str(data.get("vehicle_model", "")).strip()
+    vehicle_color = str(data.get("vehicle_color", "")).strip()
+
+    if not plate:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Vehicle plate number is required."
+        }), 400
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor()
+
+        # Check whether this plate is already registered
+        cursor.execute("""
+            SELECT vehicle_id
+            FROM vehicles
+            WHERE plate_number = %s
+        """, (plate,))
+
+        if cursor.fetchone():
+            return jsonify({
+                "status": "ERROR",
+                "message": "This vehicle plate is already registered."
+            }), 409
+
+        # Register vehicle under the logged-in user
+        cursor.execute("""
+            INSERT INTO vehicles (
+                user_id,
+                plate_number,
+                vehicle_type,
+                vehicle_brand,
+                vehicle_model,
+                vehicle_color
+            )
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (
+            session["user_id"],
+            plate,
+            vehicle_type or None,
+            vehicle_brand or None,
+            vehicle_model or None,
+            vehicle_color or None
+        ))
+
+        db.commit()
+
+        return jsonify({
+            "status": "SUCCESS",
+            "message": "Vehicle registered successfully."
+        }), 201
+
+    except Exception as e:
+        if db:
+            db.rollback()
+
+        print("Vehicle registration error:", e)
+
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to register vehicle."
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+        if db:
+            db.close()
+
+@app.route("/notifications")
+def notifications_page():
+    if "user_id" not in session:
+        return redirect(url_for("index"))
+
+    return redirect("/frontend/notifications.html")
+
+
+@app.route("/profile")
+def profile_page():
+    if "user_id" not in session:
+        return redirect(url_for("index"))
+
+    return redirect("/frontend/profile.html")
 
 @app.route("/jk-payment", methods=["GET", "POST"])
 def jk_payment():
@@ -1210,6 +1497,257 @@ def jk_create_payment():
     finally:
         cursor.close()
         db.close()
+
+
+
+# ============================================================
+# CCTV RECORDING MANAGEMENT
+# Video chunks are stored in TiDB Cloud; a temporary local
+# reconstruction is created only when the browser requests playback.
+# ============================================================
+
+@app.route("/cctv")
+@app.route("/cctv/recordings")
+def cctv_dashboard():
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                recording_id,
+                camera_id,
+                start_time,
+                end_time,
+                duration_seconds,
+                total_chunks,
+                total_size_bytes,
+                recording_status,
+                created_at
+            FROM cctv_recordings
+            ORDER BY start_time DESC, recording_id DESC
+            LIMIT 100
+        """)
+        recordings = cursor.fetchall()
+
+        cursor.execute("""
+            SELECT
+                event_id,
+                camera_id,
+                plate_number,
+                movement_type,
+                event_time,
+                confidence,
+                recording_id
+            FROM vehicle_movement_events
+            ORDER BY event_time DESC, event_id DESC
+            LIMIT 100
+        """)
+        movements = cursor.fetchall()
+
+        cursor.execute("SELECT COUNT(*) AS total FROM cctv_recordings")
+        total_recordings = cursor.fetchone()["total"]
+
+        cursor.execute("""
+            SELECT COALESCE(SUM(total_size_bytes), 0) AS total_bytes
+            FROM cctv_recordings
+            WHERE recording_status = 'COMPLETED'
+        """)
+        total_storage_bytes = cursor.fetchone()["total_bytes"] or 0
+
+        return render_template(
+            "cctv.html",
+            recordings=recordings,
+            movements=movements,
+            total_recordings=total_recordings,
+            total_storage_bytes=total_storage_bytes,
+            active_view="recordings"
+        )
+
+    except Exception:
+        app.logger.exception("CCTV dashboard retrieval failed.")
+        return render_template(
+            "cctv.html",
+            recordings=[],
+            movements=[],
+            total_recordings=0,
+            total_storage_bytes=0,
+            active_view="recordings",
+            error_message="Unable to retrieve CCTV records from the database."
+        ), 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if db is not None:
+            db.close()
+
+
+@app.route("/cctv/movements")
+def cctv_movements():
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                event_id,
+                camera_id,
+                plate_number,
+                movement_type,
+                event_time,
+                confidence,
+                recording_id
+            FROM vehicle_movement_events
+            ORDER BY event_time DESC, event_id DESC
+            LIMIT 500
+        """)
+        movements = cursor.fetchall()
+
+        cursor.execute("""
+            SELECT
+                recording_id,
+                camera_id,
+                start_time,
+                end_time,
+                duration_seconds,
+                total_chunks,
+                total_size_bytes,
+                recording_status,
+                created_at
+            FROM cctv_recordings
+            ORDER BY start_time DESC, recording_id DESC
+            LIMIT 100
+        """)
+        recordings = cursor.fetchall()
+
+        cursor.execute("SELECT COUNT(*) AS total FROM cctv_recordings")
+        total_recordings = cursor.fetchone()["total"]
+
+        cursor.execute("""
+            SELECT COALESCE(SUM(total_size_bytes), 0) AS total_bytes
+            FROM cctv_recordings
+            WHERE recording_status = 'COMPLETED'
+        """)
+        total_storage_bytes = cursor.fetchone()["total_bytes"] or 0
+
+        return render_template(
+            "cctv.html",
+            recordings=recordings,
+            movements=movements,
+            total_recordings=total_recordings,
+            total_storage_bytes=total_storage_bytes,
+            active_view="movements"
+        )
+
+    except Exception:
+        app.logger.exception("CCTV movement retrieval failed.")
+        return "Unable to retrieve CCTV movement history.", 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if db is not None:
+            db.close()
+
+
+@app.route("/cctv/play/<int:recording_id>")
+def play_cctv_recording(recording_id):
+    """
+    Rebuild the requested MP4 from TiDB BLOB chunks into a temporary
+    playback cache. The database remains the permanent video store.
+    Flask serves the reconstructed file with HTTP range support.
+    """
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                recording_id,
+                camera_id,
+                total_chunks,
+                total_size_bytes,
+                recording_status
+            FROM cctv_recordings
+            WHERE recording_id = %s
+            LIMIT 1
+        """, (recording_id,))
+        recording = cursor.fetchone()
+
+        if not recording:
+            abort(404, description="CCTV recording not found.")
+
+        if recording["recording_status"] != "COMPLETED":
+            abort(409, description="This recording is not ready for playback.")
+
+        cursor.execute("""
+            SELECT chunk_index, chunk_data, chunk_size
+            FROM cctv_video_chunks
+            WHERE recording_id = %s
+            ORDER BY chunk_index ASC
+        """, (recording_id,))
+        chunks = cursor.fetchall()
+
+        expected_chunks = int(recording["total_chunks"] or 0)
+        if expected_chunks < 1 or len(chunks) != expected_chunks:
+            raise ValueError("The stored video chunk count does not match its metadata.")
+
+        playback_dir = Path(tempfile.gettempdir()) / "scps_cctv_playback"
+        playback_dir.mkdir(parents=True, exist_ok=True)
+        playback_path = playback_dir / f"recording_{recording_id}.mp4"
+
+        total_written = 0
+
+        with playback_path.open("wb") as video_file:
+            for expected_index, chunk in enumerate(chunks):
+                chunk_data = chunk["chunk_data"]
+
+                if int(chunk["chunk_index"]) != expected_index:
+                    raise ValueError("The video chunks are missing or out of order.")
+
+                if chunk_data is None or len(chunk_data) != int(chunk["chunk_size"]):
+                    raise ValueError(f"Video chunk {expected_index} failed its size check.")
+
+                video_file.write(chunk_data)
+                total_written += len(chunk_data)
+
+        expected_size = int(recording["total_size_bytes"] or 0)
+        if total_written != expected_size:
+            playback_path.unlink(missing_ok=True)
+            raise ValueError("The reconstructed video size does not match the database metadata.")
+
+        camera_id = re.sub(r"[^A-Za-z0-9_-]", "_", str(recording["camera_id"]))
+        return send_file(
+            playback_path,
+            mimetype="video/mp4",
+            as_attachment=False,
+            download_name=f"{camera_id}_recording_{recording_id}.mp4",
+            conditional=True,
+            max_age=0
+        )
+
+    except HTTPException:
+        raise
+    except Exception:
+        app.logger.exception("CCTV playback failed for recording %s.", recording_id)
+        raise
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if db is not None:
+            db.close()
+
 
 
 if __name__ == "__main__":

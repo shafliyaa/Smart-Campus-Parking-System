@@ -1,3 +1,4 @@
+
 /* ==================================
    SCPS NOTIFICATION SYSTEM
    LIVE DATABASE VERSION
@@ -8,8 +9,44 @@ document.addEventListener("DOMContentLoaded", function () {
     const notificationList = document.getElementById("notificationList");
     const filterButtons = document.querySelectorAll(".notification-filter");
 
-    // Simpan notifikasi yang ditarik dari backend (TiDB Cloud)
+    // User information elements
+    const userName = document.getElementById("userName");
+    const userRole = document.getElementById("userRole");
+    const userAvatar = document.getElementById("userAvatar");
+
+    // Store notifications from backend
     let notifications = [];
+
+    /* LOAD LOGGED-IN USER INFORMATION */
+    async function loadUserInfo() {
+        try {
+            const response = await fetch("/api/profile");
+
+            if (!response.ok) {
+                throw new Error("Unable to load user information");
+            }
+
+            const data = await response.json();
+
+            const name = data.fullname || data.name || "User";
+            const role = data.role || "User";
+
+            if (userName) {
+                userName.textContent = name;
+            }
+
+            if (userRole) {
+                userRole.textContent = role;
+            }
+
+            if (userAvatar) {
+                userAvatar.textContent = name.charAt(0).toUpperCase();
+            }
+
+        } catch (error) {
+            console.error("Error loading user information:", error);
+        }
+    }
 
     /* FORMAT DATE AND TIME */
     function formatDate(dateInput) {
@@ -36,9 +73,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (filteredNotifications.length === 0) {
             const emptyMessage = document.createElement("p");
+
             emptyMessage.textContent = notifications.length === 0
                 ? "No notifications yet. You're all caught up!"
                 : "No notifications available in this category.";
+
             notificationList.appendChild(emptyMessage);
             return;
         }
@@ -100,34 +139,39 @@ document.addEventListener("DOMContentLoaded", function () {
     async function loadNotifications() {
         try {
             const response = await fetch("/api/notifications");
+
             if (!response.ok) {
-                // Jika API belum wujud atau tiada rekod, kekalkan senarai kosong
                 notifications = [];
             } else {
                 const data = await response.json();
                 notifications = Array.isArray(data) ? data : [];
             }
+
         } catch (error) {
             console.log("Notifications API not connected yet:", error);
             notifications = [];
         }
+
         displayNotifications("all");
     }
 
     /* NOTIFICATION FILTER BUTTONS */
     filterButtons.forEach(function (button) {
         button.addEventListener("click", function () {
+
             filterButtons.forEach(function (item) {
                 item.classList.remove("active");
             });
 
             button.classList.add("active");
+
             const selectedFilter = button.getAttribute("data-filter");
             displayNotifications(selectedFilter);
         });
     });
 
     /* INITIAL LOAD */
+    loadUserInfo();
     loadNotifications();
 
 });
