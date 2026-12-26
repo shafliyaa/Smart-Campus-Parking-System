@@ -1,0 +1,1313 @@
+import cv2
+import time
+import queue
+import threading
+from datetime import datetime
+from pathlib import Path
+
+from computer_vision.live_text_ocr import recognize_camera_text
+from computer_vision.vehicle_detection import detect_vehicles
+
+from computer_vision.live_vehicle_database import (
+    save_live_vehicle_counts
+)
+
+from computer_vision.live_text_database import (
+    save_live_text
+)
+
+from vehicle_database import find_registered_vehicle
+from departure_monitor import (
+    start_grace_period,
+    monitor_grace_period
+)
+
+from enforcement.parking_rules import check_parking
+
+from parking_map_module import (
+    get_zone_by_camera,
+    toggle_or_update_slot
+)
+
+from cctv.video_recorder import convert_to_h264
+from cctv.recording_database import save_recording
+
+
+# ==================================================
+# CAMERA CONFIGURATION
+# ==================================================
+
+CAMERA_ID = "CAM-03"
+CAMERA_NAME = "SCPS_WEBCAM_01"
+
+MOCK_CAMERA_SLOT = "T02"
+
+CAMERA_WIDTH = 640
+CAMERA_HEIGHT = 480
+
+# CCTV recording uses the same camera stream as live analysis.
+CCTV_CAMERA_ID = CAMERA_NAME
+RECORDING_FPS = 20.0
+RECORDING_OUTPUT_DIRECTORY = Path("recordings/pending_upload")
+
+
+# ==================================================
+# OCR CONFIGURATION
+# ==================================================
+
+OCR_COOLDOWN_SECONDS = 15
+
+REQUIRED_OCR_OBSERVATIONS = 3
+OCR_CONFIRMATION_WINDOW = 5
+
+MIN_ENFORCEMENT_OCR_CONFIDENCE = 0.80
+
+
+# ==================================================
+# PARKING OCCUPANCY CONFIGURATION
+# ==================================================
+
+OCCUPANCY_REQUIRED_OBSERVATIONS = 3
+DEPARTURE_REQUIRED_OBSERVATIONS = 5
+
+ENFORCEMENT_MONITOR_INTERVAL = 5
+
+
+# ==================================================
+# SINGLE MOCK CAMERA OCCUPANCY TRACKER
+# ==================================================
+
+class MockParkingOccupancyTracker:
+
+    def __init__(
+        self,
+        required_present_observations=3,
+        required_absent_observations=5
+    ):
+
+        self.required_present_observations = (
+            required_present_observations
+        )
+
+        self.required_absent_observations = (
+            required_absent_observations
+        )
+
+        self.status = "UNKNOWN"
+
+        self.present_count = 0
+        self.absence_count = 0
+
+        self.vehicle_previously_confirmed = False
+
+    def update(self, detections, observation_valid=True):
+
+        # Invalid YOLO inference is not evidence
+        # of vehicle presence or departure.
+
+        if not observation_valid:
+            return self.get_status()
+
+        vehicle_present = len(detections) > 0
+
+        if vehicle_present:
+
+            self.present_count += 1
+            self.absence_count = 0
+
+            if (
+                self.present_count
+                >= self.required_present_observations
+            ):
+
+                self.status = "OCCUPIED"
+
+                self.vehicle_previously_confirmed = True
+
+            else:
+
+                self.status = "OCCUPANCY_PENDING"
+
+        else:
+
+            self.present_count = 0
+
+            if self.status == "OCCUPIED":
+
+                self.absence_count += 1
+
+                if (
+                    self.absence_count
+                    >= self.required_absent_observations
+                ):
+
+                    self.absence_count = (
+                        self.required_absent_observations
+                    )
+
+                    self.status = "AVAILABLE"
+
+            elif self.status == "DEPARTURE_PENDING":
+
+                self.absence_count += 1
+
+                if (
+                    self.absence_count
+                    >= self.required_absent_observations
+                ):
+
+                    self.absence_count = (
+                        self.required_absent_observations
+                    )
+
+                    self.status = "AVAILABLE"
+
+            elif self.status == "OCCUPANCY_PENDING":
+
+                self.status = "UNKNOWN"
+
+                self.absence_count = 0
+
+            # UNKNOWN remains UNKNOWN until a vehicle
+            # is confirmed present.
+
+        if (
+            self.status == "OCCUPIED"
+            and self.absence_count > 0
+        ):
+
+            self.status = "DEPARTURE_PENDING"
+
+        return self.get_status()
+
+    def get_status(self):
+
+        return {
+            "status": self.status,
+
+            "present_count": self.present_count,
+
+            "absence_count": self.absence_count,
+
+            "vehicle_previously_confirmed": (
+                self.vehicle_previously_confirmed
+            ),
+
+            "departure_confirmed": (
+                self.status == "AVAILABLE"
+                and self.vehicle_previously_confirmed
+            )
+        }
+
+
+# ==================================================
+# MAIN CAMERA FUNCTION
+# ==================================================
+
+def run_live_camera(camera_index=0):
+
+    # ----------------------------------------------
+    # CAMERA ZONE LOOKUP
+    # ----------------------------------------------
+
+    camera_zone = get_zone_by_camera(CAMERA_ID)
+
+    if camera_zone is None:
+
+        raise ValueError(
+            f"Unknown camera ID: {CAMERA_ID}"
+        )
+
+    camera_location = camera_zone["location_name"]
+    camera_zone_role = camera_zone["zone_role"]
+
+    print("Camera ID:", CAMERA_ID)
+    print("Camera Location:", camera_location)
+    print("Camera Zone:", camera_zone_role)
+
+    # ----------------------------------------------
+    # OPEN CAMERA
+    # ----------------------------------------------
+
+    camera = cv2.VideoCapture(
+        camera_index,
+        cv2.CAP_DSHOW
+    )
+
+    if not camera.isOpened():
+
+        raise RuntimeError(
+            "Unable to access camera."
+        )
+
+    camera.set(
+        cv2.CAP_PROP_FOURCC,
+        cv2.VideoWriter_fourcc(*"MJPG")
+    )
+
+    camera.set(
+        cv2.CAP_PROP_FRAME_WIDTH,
+        CAMERA_WIDTH
+    )
+
+    camera.set(
+        cv2.CAP_PROP_FRAME_HEIGHT,
+        CAMERA_HEIGHT
+    )
+
+    camera.set(
+        cv2.CAP_PROP_FPS,
+        RECORDING_FPS
+    )
+
+    # ----------------------------------------------
+    # CCTV CAPTURE WORKER STATE
+    # One thread owns camera.read() and writes every
+    # captured frame to disk. The analysis loop consumes
+    # a small queue independently, dropping stale frames
+    # when AI processing falls behind.
+    # ----------------------------------------------
+
+    RECORDING_OUTPUT_DIRECTORY.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    recording_timestamp = datetime.now().strftime(
+        "%Y%m%d_%H%M%S_%f"
+    )
+
+    original_recording_path = (
+        RECORDING_OUTPUT_DIRECTORY
+        / f"{CCTV_CAMERA_ID}_{recording_timestamp}.mp4"
+    )
+
+    frame_queue = queue.Queue(maxsize=2)
+    capture_stop_event = threading.Event()
+
+    recording_state = {
+        "writer": None,
+        "start_time": None,
+        "end_time": None,
+        "monotonic_start": None,
+        "monotonic_end": None,
+        "frame_count": 0,
+        "error": None
+    }
+
+    def capture_and_record():
+        writer = None
+
+        try:
+            while not capture_stop_event.is_set():
+                ret, captured_frame = camera.read()
+
+                if not ret or captured_frame is None:
+                    recording_state["error"] = (
+                        "Camera frame capture failed."
+                    )
+                    break
+
+                if writer is None:
+                    frame_height, frame_width = (
+                        captured_frame.shape[:2]
+                    )
+
+                    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+
+                    writer = cv2.VideoWriter(
+                        str(original_recording_path),
+                        fourcc,
+                        RECORDING_FPS,
+                        (frame_width, frame_height)
+                    )
+
+                    if not writer.isOpened():
+                        writer.release()
+                        writer = None
+                        recording_state["error"] = (
+                            "Unable to initialise CCTV video writer."
+                        )
+                        break
+
+                    recording_state["start_time"] = datetime.now()
+                    recording_state["monotonic_start"] = time.monotonic()
+
+                    print("\nCCTV recording started.")
+                    print("Recording file:", original_recording_path)
+                    print("Recording FPS:", RECORDING_FPS)
+
+                # Record every captured frame, regardless of AI speed.
+                writer.write(captured_frame)
+                recording_state["frame_count"] += 1
+
+                # Keep only recent frames for live AI processing.
+                try:
+                    frame_queue.put_nowait(captured_frame)
+                except queue.Full:
+                    try:
+                        frame_queue.get_nowait()
+                    except queue.Empty:
+                        pass
+
+                    try:
+                        frame_queue.put_nowait(captured_frame)
+                    except queue.Full:
+                        pass
+
+        except Exception as capture_error:
+            recording_state["error"] = str(capture_error)
+
+        finally:
+            if writer is not None:
+                writer.release()
+
+            recording_state["end_time"] = datetime.now()
+
+            if recording_state["monotonic_start"] is not None:
+                recording_state["monotonic_end"] = time.monotonic()
+
+    frame_count = 0
+
+    # ----------------------------------------------
+    # OCR TRACKING
+    # ----------------------------------------------
+
+    processed_candidates = {}
+    candidate_observations = {}
+
+    # ----------------------------------------------
+    # PARKING MAP TRACKING
+    # ----------------------------------------------
+
+    occupancy_tracker = MockParkingOccupancyTracker(
+        required_present_observations=(
+            OCCUPANCY_REQUIRED_OBSERVATIONS
+        ),
+
+        required_absent_observations=(
+            DEPARTURE_REQUIRED_OBSERVATIONS
+        )
+    )
+
+    # None means this session has not yet established
+    # a parking-map status through camera observations.
+
+    parking_slot_status = None
+
+    occupancy_result = occupancy_tracker.get_status()
+
+    # ----------------------------------------------
+    # ENFORCEMENT TRACKING
+    # ----------------------------------------------
+
+    active_enforcement_plate = None
+
+    last_enforcement_monitor = 0
+
+    # ----------------------------------------------
+    # VEHICLE COUNTING
+    # ----------------------------------------------
+
+    vehicle_counts = {
+        "car": 0,
+        "motorcycle": 0,
+        "bus": 0,
+        "truck": 0
+    }
+
+    detections = []
+
+    # ----------------------------------------------
+    # CAMERA RESOLUTION
+    # ----------------------------------------------
+
+    camera_width = int(
+        camera.get(cv2.CAP_PROP_FRAME_WIDTH)
+    )
+
+    camera_height = int(
+        camera.get(cv2.CAP_PROP_FRAME_HEIGHT)
+    )
+
+    # ----------------------------------------------
+    # STARTUP INFORMATION
+    # ----------------------------------------------
+
+    print("\n======================================")
+    print("SCPS LIVE CAMERA STARTED")
+    print("======================================")
+
+    print("Camera:", CAMERA_NAME)
+    print("Camera ID:", CAMERA_ID)
+
+    print("Zone:", camera_zone_role)
+    print("Location:", camera_location)
+
+    print("Mock Parking Slot:", MOCK_CAMERA_SLOT)
+
+    print("YOLO vehicle detection: ENABLED")
+    print("Live ANPR: ENABLED")
+    print("Registered vehicle lookup: ENABLED")
+    print("Parking map integration: ENABLED")
+    print("Grace period monitoring: ENABLED")
+
+    print(
+        "Occupancy confirmation:",
+        OCCUPANCY_REQUIRED_OBSERVATIONS
+    )
+
+    print(
+        "Departure confirmation:",
+        DEPARTURE_REQUIRED_OBSERVATIONS
+    )
+
+    print("\nCamera Resolution:",
+          camera_width, "x", camera_height)
+
+    print("\nPress Q to stop.")
+    print("Press S to save a calibration image.")
+    print("CCTV recording: ENABLED")
+    print("CCTV database upload: AFTER CAMERA SHUTDOWN")
+
+    capture_thread = threading.Thread(
+        target=capture_and_record,
+        name="SCPS-CCTV-Capture",
+        daemon=True
+    )
+
+    capture_thread.start()
+
+    try:
+
+        while True:
+
+            # ======================================
+            # READ CAMERA FRAME
+            # ======================================
+
+            try:
+                frame = frame_queue.get(timeout=1.0)
+            except queue.Empty:
+                if not capture_thread.is_alive():
+                    break
+                continue
+
+            frame_count += 1
+
+            # ======================================
+            # RUN YOLO EVERY 5 ANALYSIS FRAMES
+            # ======================================
+
+            inference_valid = False
+
+            if frame_count % 5 == 0:
+
+                # Clear previous detections so failed
+                # inference does not display stale boxes.
+
+                detections = []
+
+                try:
+
+                    result = detect_vehicles(frame)
+
+                    vehicle_counts = result["vehicle_counts"]
+
+                    detections = result["detections"]
+
+                    inference_valid = True
+
+                except Exception as error:
+
+                    print(
+                        "YOLO detection failed:",
+                        error
+                    )
+
+                # ==================================
+                # PARKING OCCUPANCY TRACKING
+                # ==================================
+
+                occupancy_result = occupancy_tracker.update(
+                    detections,
+                    observation_valid=inference_valid
+                )
+
+                if inference_valid:
+
+                    print(
+                        "Parking Occupancy:",
+                        occupancy_result["status"],
+                        "| Present:",
+                        occupancy_result["present_count"],
+                        "| Absence:",
+                        occupancy_result["absence_count"]
+                    )
+
+                # ==================================
+                # UPDATE PARKING MAP IN TIDB
+                # ==================================
+
+                desired_slot_status = None
+
+                if occupancy_result["status"] == "OCCUPIED":
+
+                    desired_slot_status = "Occupied"
+
+                elif occupancy_result["status"] == "AVAILABLE":
+
+                    desired_slot_status = "Available"
+
+                if (
+                    inference_valid
+                    and desired_slot_status is not None
+                    and desired_slot_status != parking_slot_status
+                ):
+
+                    try:
+
+                        toggle_or_update_slot(
+                            MOCK_CAMERA_SLOT,
+                            new_status=desired_slot_status
+                        )
+
+                        parking_slot_status = desired_slot_status
+
+                        print(
+                            "\n===== PARKING MAP UPDATE ====="
+                        )
+
+                        print("Camera ID:", CAMERA_ID)
+
+                        print("Parking Slot:", MOCK_CAMERA_SLOT)
+
+                        print(
+                            "New Status:",
+                            desired_slot_status
+                        )
+
+                        print("==============================\n")
+
+                    except Exception as error:
+
+                        print(
+                            "Parking map database update failed:",
+                            error
+                        )
+
+                # ==================================
+                # OCR AND VEHICLE REGISTRATION
+                # ==================================
+
+                if inference_valid:
+
+                    observed_candidates = set()
+
+                    for detection in detections:
+
+                        bbox = detection["bbox"]
+
+                        # ----------------------------------
+                        # SAFE VEHICLE CROP
+                        # ----------------------------------
+
+                        x1 = max(0, int(bbox["x1"]))
+                        y1 = max(0, int(bbox["y1"]))
+
+                        x2 = min(
+                            frame.shape[1],
+                            int(bbox["x2"])
+                        )
+
+                        y2 = min(
+                            frame.shape[0],
+                            int(bbox["y2"])
+                        )
+
+                        vehicle_crop = frame[y1:y2, x1:x2]
+
+                        if vehicle_crop.size == 0:
+                            continue
+
+                        # ----------------------------------
+                        # OCR
+                        # ----------------------------------
+
+                        try:
+
+                            text_results = recognize_camera_text(
+                                vehicle_crop
+                            )
+
+                        except Exception as error:
+
+                            print("OCR failed:", error)
+                            continue
+
+                        for text_result in text_results:
+
+                            plate_candidate = text_result["text"]
+
+                            confidence = float(
+                                text_result["confidence"]
+                            )
+
+                            current_time = time.monotonic()
+
+                            if (
+                                confidence
+                                < MIN_ENFORCEMENT_OCR_CONFIDENCE
+                            ):
+
+                                continue
+
+                            # ----------------------------------
+                            # OCR OBSERVATION COUNTING
+                            # ----------------------------------
+
+                            if (
+                                plate_candidate
+                                not in observed_candidates
+                            ):
+
+                                observed_candidates.add(
+                                    plate_candidate
+                                )
+
+                                previous = candidate_observations.get(
+                                    plate_candidate
+                                )
+
+                                if (
+                                    previous is not None
+                                    and current_time
+                                    - previous["last_seen"]
+                                    <= OCR_CONFIRMATION_WINDOW
+                                ):
+
+                                    previous["count"] += 1
+
+                                else:
+
+                                    candidate_observations[
+                                        plate_candidate
+                                    ] = {
+                                        "count": 1
+                                    }
+
+                                candidate_observations[
+                                    plate_candidate
+                                ]["last_seen"] = current_time
+
+                            candidate_count = (
+                                candidate_observations[
+                                    plate_candidate
+                                ]["count"]
+                            )
+
+                            print(
+                                "OCR confirmation:",
+                                plate_candidate,
+                                f"{candidate_count}/"
+                                f"{REQUIRED_OCR_OBSERVATIONS}"
+                            )
+
+                            if (
+                                candidate_count
+                                < REQUIRED_OCR_OBSERVATIONS
+                            ):
+
+                                continue
+
+                            # ==================================
+                            # OCR COOLDOWN
+                            # ==================================
+
+                            last_processed = (
+                                processed_candidates.get(
+                                    plate_candidate,
+                                    0
+                                )
+                            )
+
+                            if (
+                                current_time - last_processed
+                                < OCR_COOLDOWN_SECONDS
+                            ):
+
+                                continue
+
+                            processed_candidates[
+                                plate_candidate
+                            ] = current_time
+
+                            print(
+                                "\n===== LIVE ANPR RESULT ====="
+                            )
+
+                            print("Camera:", CAMERA_NAME)
+                            print("Camera ID:", CAMERA_ID)
+
+                            print("Zone:", camera_zone_role)
+
+                            print(
+                                "Vehicle:",
+                                detection["category"]
+                            )
+
+                            print(
+                                "OCR Candidate:",
+                                plate_candidate
+                            )
+
+                            print(
+                                "Confidence:",
+                                confidence
+                            )
+
+                            # ==================================
+                            # SAVE OCR DATABASE RECORD
+                            # ==================================
+
+                            try:
+
+                                record_id = save_live_text(
+                                    plate_candidate,
+                                    confidence,
+                                    detection["category"]
+                                )
+
+                                print(
+                                    "OCR Database Record ID:",
+                                    record_id
+                                )
+
+                            except Exception as error:
+
+                                print(
+                                    "OCR database save failed:",
+                                    error
+                                )   
+  
+                            # ==================================
+                            # REGISTERED VEHICLE LOOKUP
+                            # ==================================
+
+                            try:
+
+                                vehicle = find_registered_vehicle(
+                                    plate_candidate
+                                )
+
+                                if vehicle:
+
+                                    print(
+                                        "Registration Status: REGISTERED"
+                                    )
+
+                                    print(
+                                        "Owner:",
+                                        vehicle["full_name"]
+                                    )
+
+                                    print(
+                                        "Role:",
+                                        vehicle["role"]
+                                    )
+
+                                    print(
+                                        "Vehicle Type:",
+                                        vehicle["vehicle_type"]
+                                        or "Not specified"
+                                    )
+
+                                    # ==========================
+                                    # SAVE VERIFIED PLATE
+                                    # TO THE OCCUPIED MOCK SLOT
+                                    # ==========================
+
+                                    if (
+                                        occupancy_result["status"]
+                                        == "OCCUPIED"
+                                    ):
+
+                                        try:
+
+                                            toggle_or_update_slot(
+                                                MOCK_CAMERA_SLOT,
+                                                new_status="Occupied",
+                                                plate_number=plate_candidate
+                                            )
+
+                                            parking_slot_status = "Occupied"
+
+                                            print(
+                                                "Parking Map: "
+                                                "Verified plate associated "
+                                                "with CS-02."
+                                            )
+
+                                        except Exception as error:
+
+                                            print(
+                                                "Parking plate update failed:",
+                                                error
+                                            )
+
+                                    # ==========================
+                                    # PARKING RULE VALIDATION
+                                    # ==========================
+
+                                    parking_status = check_parking(
+                                        vehicle["role"],
+                                        camera_zone_role
+                                    )
+
+                                    print(
+                                        "Parking Permission:",
+                                        parking_status
+                                    )
+
+                                    if parking_status == "Violation":
+
+                                        if vehicle["role"] not in (
+                                            "Student",
+                                            "Staff"
+                                        ):
+
+                                            print(
+                                                "Unsupported user role. "
+                                                "Enforcement skipped."
+                                            )
+
+                                        elif (
+                                            active_enforcement_plate
+                                            is not None
+                                            and active_enforcement_plate
+                                            != plate_candidate
+                                        ):
+
+                                            print(
+                                                "Another vehicle already "
+                                                "has active enforcement."
+                                            )
+
+                                        else:
+
+                                            enforcement_status = (
+                                                start_grace_period(
+                                                    plate_candidate,
+                                                    vehicle["role"],
+                                                    camera_zone_role,
+                                                    camera_location
+                                                )
+                                            )
+
+                                            print(
+                                                "Grace Period Result:",
+                                                enforcement_status
+                                            )
+
+                                            if enforcement_status in (
+                                                "GRACE_PERIOD_STARTED",
+                                                "GRACE_PERIOD_ALREADY_ACTIVE"
+                                            ):
+
+                                                active_enforcement_plate = (
+                                                    plate_candidate
+                                                )
+
+                                                last_enforcement_monitor = 0
+
+                                    else:
+
+                                        print(
+                                            "No enforcement required."
+                                        )
+
+                                else:
+
+                                    print(
+                                        "Registration Status: UNREGISTERED"
+                                    )
+
+                                    print(
+                                        "Verification Required: YES"
+                                    )
+
+                                    print(
+                                        "Parking occupancy remains "
+                                        "independent of registration."
+                                    )
+
+                            except Exception as error:
+
+                                print(
+                                    "Vehicle/enforcement processing failed:",
+                                    error
+                                )
+
+                            print("============================\n")
+
+                # ======================================
+                # GRACE PERIOD MONITORING
+                # ======================================
+
+                if active_enforcement_plate is not None:
+
+                    current_time = time.monotonic()
+
+                    # ----------------------------------
+                    # CONFIRMED DEPARTURE
+                    # ----------------------------------
+
+                    if occupancy_result["departure_confirmed"]:
+
+                        print(
+                            "\n===== DEPARTURE CONFIRMED ====="
+                        )
+
+                        enforcement_status = monitor_grace_period(
+                            active_enforcement_plate,
+                            False
+                        )
+
+                        print(
+                            "Enforcement Result:",
+                            enforcement_status
+                        )
+
+                        active_enforcement_plate = None
+
+                        last_enforcement_monitor = 0
+
+                    # ----------------------------------
+                    # CONTINUE GRACE PERIOD MONITORING
+                    # ----------------------------------
+
+                    elif (
+                        inference_valid
+                        and current_time
+                        - last_enforcement_monitor
+                        >= ENFORCEMENT_MONITOR_INTERVAL
+                    ):
+
+                        enforcement_status = monitor_grace_period(
+                            active_enforcement_plate,
+                            True
+                        )
+
+                        last_enforcement_monitor = current_time
+
+                        print(
+                            "Enforcement Monitoring:",
+                            active_enforcement_plate,
+                            enforcement_status
+                        )
+
+                        if enforcement_status in (
+                            "VIOLATION_RECORDED",
+                            "ENFORCEMENT_ALREADY_PENDING",
+                            "NO_ACTIVE_GRACE_PERIOD",
+                            "VEHICLE_NOT_REGISTERED",
+                            "DEPARTURE_DETECTED"
+                        ):
+
+                            active_enforcement_plate = None
+
+                            last_enforcement_monitor = 0
+
+            # ======================================
+            # DRAW VEHICLE BOUNDING BOXES
+            # ======================================
+
+            for detection in detections:
+
+                bbox = detection["bbox"]
+
+                x1 = max(0, int(bbox["x1"]))
+                y1 = max(0, int(bbox["y1"]))
+
+                x2 = min(
+                    frame.shape[1],
+                    int(bbox["x2"])
+                )
+
+                y2 = min(
+                    frame.shape[0],
+                    int(bbox["y2"])
+                )
+
+                category = detection["category"]
+
+                confidence = detection["confidence"]
+
+                cv2.rectangle(
+                    frame,
+                    (x1, y1),
+                    (x2, y2),
+                    (0, 255, 0),
+                    2
+                )
+
+                label = (
+                    f"{category.title()}: "
+                    f"{confidence:.2f}"
+                )
+
+                cv2.putText(
+                    frame,
+                    label,
+                    (x1, max(20, y1 - 10)),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (0, 255, 0),
+                    2
+                )
+
+            # ======================================
+            # DISPLAY PARKING MAP STATUS
+            # ======================================
+
+            cv2.putText(
+                frame,
+                f"CAMERA: {CAMERA_ID}",
+                (15, camera_height - 65),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (255, 255, 255),
+                2
+            )
+
+            cv2.putText(
+                frame,
+                f"SLOT {MOCK_CAMERA_SLOT}: "
+                f"{occupancy_result['status']}",
+                (15, camera_height - 35),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 0),
+                2
+            )
+
+            # ======================================
+            # DISPLAY ENFORCEMENT STATUS
+            # ======================================
+
+            if active_enforcement_plate is not None:
+
+                cv2.putText(
+                    frame,
+                    f"ENFORCEMENT: {active_enforcement_plate}",
+                    (15, 60),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (0, 0, 255),
+                    2
+                )
+
+            # ======================================
+            # SAVE VEHICLE COUNTS EVERY 25 FRAMES
+            # ======================================
+
+            if frame_count % 25 == 0:
+
+                try:
+
+                    record_id = save_live_vehicle_counts(
+                        vehicle_counts
+                    )
+
+                    print(
+                        "Vehicle counts saved. Record ID:",
+                        record_id
+                    )
+
+                except Exception as error:
+
+                    print(
+                        "Vehicle count database save failed:",
+                        error
+                    )
+
+            # ======================================
+            # DISPLAY VEHICLE COUNTS
+            # ======================================
+
+            y_position = 30
+
+            for category, count in vehicle_counts.items():
+
+                display_text = (
+                    f"{category.title()}: {count}"
+                )
+
+                cv2.putText(
+                    frame,
+                    display_text,
+                    (15, y_position),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 255, 0),
+                    2
+                )
+
+                y_position += 30
+
+            # ======================================
+            # DISPLAY CAMERA
+            # ======================================
+
+            cv2.putText(
+                frame,
+                "CCTV: RECORDING",
+                (15, camera_height - 90),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 0, 255),
+                2
+            )
+
+            cv2.imshow(
+                "SCPS Live Vehicle Detection",
+                frame
+            )
+
+            key = cv2.waitKey(1) & 0xFF
+
+            if key == ord("q"):
+                break
+
+            elif key == ord("s"):
+
+                output_path = (
+                    "computer_vision/test_images/"
+                    "live_parking_calibration.jpg"
+                )
+
+                saved = cv2.imwrite(
+                    output_path,
+                    frame
+                )
+
+                if saved:
+
+                    print(
+                        "Calibration image saved:",
+                        output_path
+                    )
+
+                else:
+
+                    print(
+                        "Unable to save calibration image. "
+                        "Check whether the directory exists."
+                    )
+
+    finally:
+
+        capture_stop_event.set()
+        capture_thread.join(timeout=5.0)
+
+        # Release the camera if the backend is still blocked in read().
+        if capture_thread.is_alive():
+            camera.release()
+            capture_thread.join(timeout=2.0)
+        else:
+            camera.release()
+
+        if capture_thread.is_alive():
+            recording_state["error"] = (
+                "Capture worker did not stop cleanly; "
+                "recording finalisation was skipped."
+            )
+
+        cv2.destroyAllWindows()
+
+    # ==============================================
+    # FINALISE CCTV RECORDING AND UPLOAD TO TIDB
+    # ==============================================
+
+    recording_frame_count = recording_state["frame_count"]
+
+    if recording_state["error"]:
+        print(
+            "\nCamera capture warning:",
+            recording_state["error"]
+        )
+
+    if recording_frame_count > 0 and not capture_thread.is_alive():
+        recording_start_time = recording_state["start_time"]
+        recording_end_time = recording_state["end_time"]
+
+        monotonic_start = recording_state["monotonic_start"]
+        monotonic_end = recording_state["monotonic_end"]
+
+        actual_duration = (
+            monotonic_end - monotonic_start
+            if monotonic_start is not None and monotonic_end is not None
+            else 0
+        )
+
+        try:
+            print("\n======================================")
+            print("FINALISING CCTV RECORDING")
+            print("======================================")
+
+            h264_recording_path = Path(
+                convert_to_h264(original_recording_path)
+            )
+
+            if not h264_recording_path.exists():
+                raise FileNotFoundError(
+                    "H.264 recording was not created."
+                )
+
+            recording_info = {
+                "camera_id": CCTV_CAMERA_ID,
+                "file_path": str(h264_recording_path),
+                "original_file_path": str(original_recording_path),
+                "start_time": recording_start_time,
+                "end_time": recording_end_time,
+                "duration_seconds": round(actual_duration, 2),
+                "frame_count": recording_frame_count,
+                "file_size_bytes": h264_recording_path.stat().st_size,
+                "recording_status": "COMPLETED",
+                "video_codec": "H.264"
+            }
+
+            print("Recording frames:", recording_frame_count)
+            print("Recording duration:", actual_duration)
+            print("H.264 file:", h264_recording_path)
+
+            print("\nUploading CCTV recording to TiDB...")
+            recording_id = save_recording(recording_info)
+
+            if recording_id is not None:
+                print("\nCCTV recording stored successfully.")
+                print("Recording ID:", recording_id)
+            else:
+                print(
+                    "\nCCTV upload failed. "
+                    "The local H.264 recording has been retained:"
+                )
+                print(h264_recording_path)
+
+        except Exception as error:
+            print("\nCCTV finalisation/upload failed:", error)
+            print("Original recording retained:", original_recording_path)
+
+    else:
+        print("\nCCTV finalisation skipped: no frames were recorded or capture did not stop cleanly.")
+
+    print("\nSCPS unified camera stopped.")
+
+
+# ==================================================
+# RUN CAMERA
+# ==================================================
+
+if __name__ == "__main__":
+
+    run_live_camera()

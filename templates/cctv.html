@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CCTV Monitoring | SCPS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+.cctv-content{padding:32px}.cctv-header{margin-bottom:24px}.muted,.cctv-subtitle{color:#718096}
+.cctv-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin:20px 0}
+.cctv-stat,.cctv-panel{background:#fff;border:1px solid #e7ebf0;border-radius:14px;padding:20px;box-shadow:0 4px 14px rgba(20,35,55,.04)}
+.cctv-stat span{color:#718096;font-size:13px}.cctv-stat strong{display:block;font-size:26px;margin-top:8px;color:#172b4d}
+.cctv-panel{margin:18px 0;overflow:hidden}.cctv-panel h2{margin:0 0 6px;font-size:19px}
+.cctv-table-wrap{overflow-x:auto}.cctv-table{width:100%;border-collapse:collapse;min-width:760px;margin-top:16px}
+.cctv-table th,.cctv-table td{padding:13px 12px;border-bottom:1px solid #edf0f4;text-align:left;font-size:13px}
+.cctv-table th{color:#64748b;background:#f8fafc}.cctv-badge{display:inline-block;padding:5px 9px;border-radius:20px;background:#e8f7ee;color:#18794e;font-size:11px;font-weight:700}
+.cctv-button{display:inline-block;padding:8px 12px;border-radius:8px;background:#173f72;color:white;text-decoration:none;font-size:12px}
+.cctv-tabs{display:flex;gap:10px;margin:16px 0;flex-wrap:wrap}.cctv-tabs a{padding:9px 14px;border-radius:8px;text-decoration:none;background:#eef2f7;color:#334155;font-size:13px}
+.cctv-tabs a.active{background:#173f72;color:white}.cctv-empty{text-align:center;padding:28px;color:#718096}
+.cctv-alert{background:#fff4e5;border:1px solid #f6d49b;color:#8a4b08;padding:12px 15px;border-radius:9px;margin:14px 0}
+@media(max-width:700px){.cctv-content{padding:18px}}
+</style>
+</head>
+<body>
+<div class="container">
+<aside class="sidebar">
+<div class="sidebar-brand"><div class="brand-icon">🚘</div><h2>SMART CAMPUS<br>PARKING SYSTEM</h2><p>Jabatan Keselamatan</p></div>
+<div class="sidebar-menu">
+<p class="menu-label">MAIN MENU</p>
+<a href="/jkdashboard"><span>▦</span> Dashboard</a>
+<a href="/occupancy"><span>🅿</span> Parking Occupancy</a>
+<a href="/grace-periods"><span>◷</span> Grace Period Monitoring</a>
+<a href="/violations"><span>⚠</span> Violation Management</a>
+<a href="/clamping"><span>🔒</span> Clamping Management</a>
+<a href="/cctv" class="active"><span>📹</span> CCTV Monitoring</a>
+<a href="{{ url_for('jk_payment') }}"><span>💳</span> Payment Management</a>
+</div>
+<div class="sidebar-footer"><p>SMART CAMPUS PARKING</p><small>Security Administration</small></div>
+</aside>
+<main class="main-content cctv-content">
+<header class="cctv-header"><p class="muted">JABATAN KESELAMATAN / SURVEILLANCE</p><h1>CCTV Monitoring</h1>
+<p class="cctv-subtitle">Review recorded camera footage and vehicle movement events stored in the SCPS database.</p></header>
+{% if error_message %}<div class="cctv-alert">{{ error_message }}</div>{% endif %}
+<section class="cctv-stats">
+<div class="cctv-stat"><span>Total Recordings</span><strong>{{ total_recordings }}</strong></div>
+<div class="cctv-stat"><span>Completed Video Storage</span><strong>{{ "%.2f"|format((total_storage_bytes|int) / 1048576) }} MB</strong></div>
+<div class="cctv-stat"><span>Movement Events Shown</span><strong>{{ movements|length }}</strong></div>
+</section>
+<nav class="cctv-tabs"><a href="/cctv" class="{% if active_view == 'recordings' %}active{% endif %}">Recordings</a>
+<a href="/cctv/movements" class="{% if active_view == 'movements' %}active{% endif %}">Movement History</a></nav>
+{% if active_view == 'recordings' %}
+<section class="cctv-panel"><h2>Stored CCTV Recordings</h2><p class="muted">Video data is retrieved from TiDB BLOB chunks and reconstructed for browser playback.</p>
+<div class="cctv-table-wrap"><table class="cctv-table"><thead><tr><th>ID</th><th>Camera</th><th>Start Time</th><th>End Time</th><th>Duration</th><th>Chunks</th><th>File Size</th><th>Status</th><th>Playback</th></tr></thead><tbody>
+{% for item in recordings %}<tr><td>#{{ item.recording_id }}</td><td>{{ item.camera_id }}</td><td>{{ item.start_time }}</td><td>{{ item.end_time or "—" }}</td><td>{{ "%.2f"|format(item.duration_seconds or 0) }} sec</td><td>{{ item.total_chunks or 0 }}</td><td>{{ "%.2f"|format((item.total_size_bytes or 0) / 1048576) }} MB</td><td><span class="cctv-badge">{{ item.recording_status }}</span></td><td>{% if item.recording_status == "COMPLETED" %}<a class="cctv-button" href="{{ url_for('play_cctv_recording', recording_id=item.recording_id) }}" target="_blank">Play Video</a>{% else %}<span class="muted">Not ready</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="9" class="cctv-empty">No CCTV recordings are available.</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+<section class="cctv-panel"><h2>Vehicle Movement Events</h2><p class="muted">Recent movement events associated with camera recordings.</p>
+<div class="cctv-table-wrap"><table class="cctv-table"><thead><tr><th>Event ID</th><th>Camera</th><th>Plate</th><th>Movement</th><th>Event Time</th><th>Confidence</th><th>Recording</th></tr></thead><tbody>
+{% for event in movements %}<tr><td>#{{ event.event_id }}</td><td>{{ event.camera_id }}</td><td>{{ event.plate_number or "Unverified" }}</td><td>{{ event.movement_type }}</td><td>{{ event.event_time }}</td><td>{% if event.confidence is not none %}{{ "%.2f"|format(event.confidence) }}{% else %}—{% endif %}</td><td>{% if event.recording_id %}#{{ event.recording_id }}{% else %}—{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="cctv-empty">No movement events are available.</td></tr>{% endfor %}
+</tbody></table></div></section>
+<footer class="muted" style="padding:18px 0">Smart Campus Parking System · Jabatan Keselamatan</footer>
+</main></div></body></html>
