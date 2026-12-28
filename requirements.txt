@@ -6,3 +6,5 @@ numpy
 easyocr
 ultralytics
 gunicorn
+flask-cors
+werkzeug
