@@ -688,7 +688,10 @@ def run_live_camera(camera_index=0):
                                     <= OCR_CONFIRMATION_WINDOW
                                 ):
 
-                                    previous["count"] += 1
+                                    previous["count"] = min(
+                                        previous["count"] + 1,
+                                        REQUIRED_OCR_OBSERVATIONS
+                                    )
 
                                 else:
 
@@ -797,153 +800,87 @@ def run_live_camera(camera_index=0):
                             # ==================================
 
                             try:
-
-                                vehicle = find_registered_vehicle(
-                                    plate_candidate
-                                )
+                                vehicle = find_registered_vehicle(plate_candidate)
 
                                 if vehicle:
+                                    user_role = vehicle["role"]
 
-                                    print(
-                                        "Registration Status: REGISTERED"
-                                    )
-
-                                    print(
-                                        "Owner:",
-                                        vehicle["full_name"]
-                                    )
-
-                                    print(
-                                        "Role:",
-                                        vehicle["role"]
-                                    )
-
+                                    print("Registration Status: REGISTERED")
+                                    print("Owner:", vehicle["full_name"])
+                                    print("Role:", user_role)
                                     print(
                                         "Vehicle Type:",
-                                        vehicle["vehicle_type"]
-                                        or "Not specified"
+                                        vehicle["vehicle_type"] or "Not specified"
                                     )
-
-                                    # ==========================
-                                    # SAVE VERIFIED PLATE
-                                    # TO THE OCCUPIED MOCK SLOT
-                                    # ==========================
-
-                                    if (
-                                        occupancy_result["status"]
-                                        == "OCCUPIED"
-                                    ):
-
-                                        try:
-
-                                            sync_camera_slot_occupancy(
-                                                slot_id=MOCK_CAMERA_SLOT,
-                                                location_name=camera_location,
-                                                zone_role=camera_zone_role,
-                                                status="Occupied",
-                                                plate_number=plate_candidate
-                                            )
-
-                                            parking_slot_status = "Occupied"
-
-                                            print(
-                                                "Parking Map: "
-                                                "Verified plate associated "
-                                                f"with {MOCK_CAMERA_SLOT}."
-                                            )
-
-                                        except Exception as error:
-
-                                            print(
-                                                "Parking plate update failed:",
-                                                error
-                                            )
-
-                                    # ==========================
-                                    # PARKING RULE VALIDATION
-                                    # ==========================
-
-                                    parking_status = check_parking(
-                                        vehicle["role"],
-                                        camera_zone_role
-                                    )
-
-                                    print(
-                                        "Parking Permission:",
-                                        parking_status
-                                    )
-
-                                    if parking_status == "Violation":
-
-                                        if vehicle["role"] not in (
-                                            "Student",
-                                            "Staff"
-                                        ):
-
-                                            print(
-                                                "Unsupported user role. "
-                                                "Enforcement skipped."
-                                            )
-
-                                        elif (
-                                            active_enforcement_plate
-                                            is not None
-                                            and active_enforcement_plate
-                                            != plate_candidate
-                                        ):
-
-                                            print(
-                                                "Another vehicle already "
-                                                "has active enforcement."
-                                            )
-
-                                        else:
-
-                                            enforcement_status = (
-                                                start_grace_period(
-                                                    plate_candidate,
-                                                    vehicle["role"],
-                                                    camera_zone_role,
-                                                    camera_location
-                                                )
-                                            )
-
-                                            print(
-                                                "Grace Period Result:",
-                                                enforcement_status
-                                            )
-
-                                            if enforcement_status in (
-                                                "GRACE_PERIOD_STARTED",
-                                                "GRACE_PERIOD_ALREADY_ACTIVE"
-                                            ):
-
-                                                active_enforcement_plate = (
-                                                    plate_candidate
-                                                )
-
-                                                last_enforcement_monitor = 0
-
-                                    else:
-
-                                        print(
-                                            "No enforcement required."
-                                        )
 
                                 else:
+                                    user_role = "Visitor"
 
-                                    print(
-                                        "Registration Status: UNREGISTERED"
-                                    )
+                                    print("Registration Status: UNREGISTERED")
+                                    print("Assigned User Role: Visitor")
 
-                                    print(
-                                        "Verification Required: YES"
-                                    )
+                                # Associate the confirmed plate with the occupied slot.
+                                if occupancy_result["status"] == "OCCUPIED":
+                                    try:
+                                        sync_camera_slot_occupancy(
+                                            slot_id=MOCK_CAMERA_SLOT,
+                                            location_name=camera_location,
+                                            zone_role=camera_zone_role,
+                                            status="Occupied",
+                                            plate_number=plate_candidate
+                                        )
 
-                                    print(
-                                        "Parking occupancy remains "
-                                        "independent of registration."
-                                    )
+                                        parking_slot_status = "Occupied"
+
+                                        print(
+                                            "Parking Map: Plate associated with",
+                                            MOCK_CAMERA_SLOT
+                                        )
+
+                                    except Exception as error:
+                                        print("Parking plate update failed:", error)
+
+                                # Apply the same parking rules to all three roles.
+                                parking_status = check_parking(
+                                    user_role,
+                                    camera_zone_role
+                                )
+
+                                print("Parking Permission:", parking_status)
+
+                                if parking_status == "Violation":
+
+                                    if (
+                                        active_enforcement_plate is not None
+                                        and active_enforcement_plate != plate_candidate
+                                    ):
+                                        print(
+                                            "Another vehicle already has active enforcement."
+                                        )
+
+                                    else:
+                                        enforcement_status = start_grace_period(
+                                            plate_candidate,
+                                            user_role,
+                                            camera_zone_role,
+                                            camera_location
+                                        )
+
+                                        print("Grace Period Result:", enforcement_status)
+
+                                        if enforcement_status in (
+                                            "GRACE_PERIOD_STARTED",
+                                            "GRACE_PERIOD_ALREADY_ACTIVE"
+                                        ):
+                                            active_enforcement_plate = plate_candidate
+                                            last_enforcement_monitor = 0
+
+                                else:
+                                    print("No enforcement required.")
+
+                            except Exception as error:
+                                print("Vehicle/enforcement processing failed:", error)
+
 
                             except Exception as error:
 
