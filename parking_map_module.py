@@ -35,11 +35,11 @@ def ensure_campus_slots_table():
     cursor.execute("SELECT COUNT(*) FROM campus_parking_slots")
     if cursor.fetchone()[0] == 0:
         initial_slots = [
-            # Mosque Area -> Visitor
-            ("MSJ-01", "Mosque Area", "Visitor", "Available", None),
-            ("MSJ-02", "Mosque Area", "Visitor", "Occupied", "PQA1234"),
-            ("MSJ-03", "Mosque Area", "Visitor", "Available", None),
-            ("MSJ-04", "Mosque Area", "Visitor", "Available", None),
+            # Mosque Area -> Student
+            ("MSJ-01", "Mosque Area", "Student", "Available", None),
+            ("MSJ-02", "Mosque Area", "Student", "Occupied", "PQA1234"),
+            ("MSJ-03", "Mosque Area", "Student", "Available", None),
+            ("MSJ-04", "Mosque Area", "Student", "Available", None),
             # Desasiswa Harapan -> Student
             ("HRP-01", "Desasiswa Harapan", "Student", "Occupied", "VAB5678"),
             ("HRP-02", "Desasiswa Harapan", "Student", "Available", None),
@@ -76,7 +76,7 @@ def get_campus_map_status():
     db.close()
 
     zones = {
-        "Mosque Area": {"role": "Visitor", "available": 0, "occupied": 0, "slots": []},
+        "Mosque Area": {"role": "Student", "available": 0, "occupied": 0, "slots": []},
         "Desasiswa Harapan": {"role": "Student", "available": 0, "occupied": 0, "slots": []},
         "School CS": {"role": "Staff", "available": 0, "occupied": 0, "slots": []},
     }
@@ -303,7 +303,7 @@ def send_student_expiry_email(plate_number, zone, student_email=None):
         return False
 
 CAMERA_ZONE_MAP = {
-    "CAM-01": {"location_name": "Mosque Area", "zone_role": "Visitor"},
+    "CAM-01": {"location_name": "Mosque Area", "zone_role": "Student"},
     "CAM-02": {"location_name": "Desasiswa Harapan", "zone_role": "Student"},
     "CAM-03": {"location_name": "School CS", "zone_role": "Staff"},
 }

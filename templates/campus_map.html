@@ -14,27 +14,27 @@
         /* Full-screen USM Map */
         #usm-map { height: 100vh; width: 100vw; z-index: 1; }
 
-        .btn-back {
+        /* Back to Dashboard Button (Bordeaux Theme) */
+        .back-dashboard-btn {
             position: fixed;
-            top: 16px;
-            left: 60px; /* bagi ruang untuk butang zoom + / - Leaflet */
+            top: 20px;
+            left: 20px;
             z-index: 1000;
-            background-color: #ffffff;
-            color: #1f2937;
-            padding: 8px 16px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-family: Arial, sans-serif;
+            background-color: #461220; /* Night Bordeaux */
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            padding: 10px 18px;
             font-size: 14px;
             font-weight: 600;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-            border: 1px solid #d1d5db;
-            transition: background-color 0.2s;
-    }
-
-.btn-back:hover {
-    background-color: #f3f4f6;
-}
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(70, 18, 32, 0.25);
+            transition: background-color 0.2s ease, transform 0.15s ease;
+        }
+        .back-dashboard-btn:hover {
+            background-color: #8C2F39; /* Burnt Rose */
+            transform: translateY(-1px);
+        }
 
         /* Floating Top Header Card */
         .floating-header {
@@ -90,7 +90,7 @@
         .green-dot { background: #16a34a; }
         .red-dot { background: #dc2626; }
 
-        /* Left Slide-out Sidebar Drawer (Matches Reference UI) */
+        /* Left Slide-out Sidebar Drawer */
         .sidebar-drawer {
             position: absolute;
             top: 0;
@@ -201,7 +201,7 @@
         .bay-Available { background: #16a34a; } /* GREEN */
         .bay-Occupied { background: #dc2626; }  /* RED */
 
-        /* Bottom Action Button (Matches Purple Button in Reference) */
+        /* Bottom Action Button */
         .directions-btn {
             width: 100%;
             padding: 15px;
@@ -242,7 +242,10 @@
 </head>
 <body>
 
-    <a href="/frontend/dashboard.html" class="btn-back">← Back to Dashboard</a>
+    <!-- BACK TO DASHBOARD BUTTON -->
+    <button onclick="goBackToDashboard()" class="back-dashboard-btn">
+        ← Back to Dashboard
+    </button>
 
     <!-- Left Slide-out Sidebar Drawer -->
     <aside class="sidebar-drawer" id="sidebar-drawer">
@@ -291,6 +294,7 @@
     <div id="usm-map"></div>
 
     <script>
+        const IS_VISITOR = {{ is_visitor | tojson }};
         // Center on USM Main Campus, Penang
         const map = L.map('usm-map', { zoomControl: false }).setView([5.3556, 100.3020], 17);
         L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -315,6 +319,20 @@
         const markers = {};
         let latestZonesData = {};
         let selectedZoneName = null;
+
+        function goBackToDashboard() {
+            // Jika dibuka dari app Flutter sebagai tab baru, tutup tab ini untuk terus nampak Dashboard
+            window.close();
+
+            // Fallback: jika browser sekat window.close(), kembali ke halaman sebelumnya atau /dashboard
+            setTimeout(() => {
+                if (window.history.length > 1) {
+                    window.history.back();
+                } else {
+                    window.location.href = '/dashboard';
+                }
+            }, 150);
+        }
 
         function createPinIcon(availableCount, totalCount) {
             const isFull = availableCount === 0;
@@ -386,6 +404,9 @@
             let totalOcc = 0;
 
             for (const [locationName, info] of Object.entries(latestZonesData)) {
+                // if (IS_VISITOR && info.role !== 'Student') {
+                    // continue;
+                //}
                 totalAvail += info.available;
                 totalOcc += info.occupied;
 

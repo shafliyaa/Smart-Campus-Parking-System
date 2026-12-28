@@ -37,6 +37,9 @@ import secrets
 app = Flask(__name__)
 app.secret_key = "wae1234"
 
+from flask_cors import CORS
+CORS(app, supports_credentials=True)
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -945,7 +948,8 @@ def get_synthetic_ocr_records():
 
 @app.route("/campus-map")
 def campus_map_page():
-    return render_template("campus_map.html")
+    is_visitor = (request.args.get("mode") == "Student") or ("user_id" not in session)
+    return render_template("campus_map.html", is_visitor=is_visitor)
 
 @app.route("/api/campus-map")
 def api_campus_map():
@@ -956,7 +960,34 @@ def api_toggle_slot(slot_id):
     toggle_or_update_slot(slot_id)
     return jsonify({"status": "updated", "slot_id": slot_id})
 
+@app.route("/api/violation-status")
+def api_violation_status():
+    plate = request.args.get("plate", "").strip().upper()
+    if not plate:
+        return jsonify({
+            "has_unpaid_violation": False,
+            "unpaid_count": 0
+        })
 
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute("""
+        SELECT COUNT(*) AS unpaid_count,
+               COALESCE(SUM(fine_amount), 0) AS total_fine
+        FROM parking_violations
+        WHERE UPPER(plate_number) = %s
+          AND violation_status IN ('Pending', 'Clamped')
+    """, (plate,))
+    row = cursor.fetchone()
+    cursor.close()
+    db.close()
+
+    unpaid_count = int(row["unpaid_count"] or 0)
+    return jsonify({
+        "has_unpaid_violation": unpaid_count > 0,
+        "unpaid_count": unpaid_count,
+        "total_fine": float(row["total_fine"] or 0)
+    })
 
 @app.route("/api/register", methods=["POST"])
 def api_register():
@@ -1284,7 +1315,10 @@ def get_my_vehicle():
 
 @app.route("/api/register-vehicle", methods=["POST"])
 def register_vehicle():
-    if "user_id" not in session:
+    data = request.get_json() or {}
+    user_id = session.get("user_id") or data.get("user_id")
+
+    if not user_id:
         return jsonify({
             "status": "ERROR",
             "message": "Please log in first."
@@ -1336,7 +1370,7 @@ def register_vehicle():
             )
             VALUES (%s, %s, %s, %s, %s, %s)
         """, (
-            session["user_id"],
+            user_id,
             plate,
             vehicle_type or None,
             vehicle_brand or None,
@@ -1360,6 +1394,134 @@ def register_vehicle():
         return jsonify({
             "status": "ERROR",
             "message": "Unable to register vehicle."
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+        if db:
+            db.close()
+
+@app.route("/api/my-vehicles", methods=["GET"])
+def get_my_vehicles():
+    user_id = session.get("user_id") or request.args.get("user_id")
+
+    if not user_id:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please log in first."
+        }), 401
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                vehicle_id,
+                plate_number,
+                vehicle_type,
+                vehicle_brand,
+                vehicle_model,
+                vehicle_color
+            FROM vehicles
+            WHERE user_id = %s
+            ORDER BY vehicle_id DESC
+        """, (user_id,))
+
+        vehicles = cursor.fetchall()
+
+        return jsonify({
+            "status": "SUCCESS",
+            "vehicles": vehicles
+        }), 200
+
+    except Exception as e:
+        print("Get vehicles error:", e)
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to retrieve vehicles."
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+        if db:
+            db.close()
+
+
+@app.route("/api/update-vehicle/<int:vehicle_id>", methods=["PUT"])
+def update_vehicle(vehicle_id):
+    data = request.get_json() or {}
+    user_id = session.get("user_id") or data.get("user_id")
+
+    if not user_id:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please log in first."
+        }), 401
+
+    plate = str(data.get("plate_number", "")).strip().upper()
+    vehicle_type = str(data.get("vehicle_type", "")).strip()
+    vehicle_brand = str(data.get("vehicle_brand", "")).strip()
+    vehicle_model = str(data.get("vehicle_model", "")).strip()
+    vehicle_color = str(data.get("vehicle_color", "")).strip()
+
+    if not plate:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Vehicle plate number is required."
+        }), 400
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor()
+
+        cursor.execute("""
+            UPDATE vehicles
+            SET plate_number = %s,
+                vehicle_type = %s,
+                vehicle_brand = %s,
+                vehicle_model = %s,
+                vehicle_color = %s
+            WHERE vehicle_id = %s AND user_id = %s
+        """, (
+            plate,
+            vehicle_type or None,
+            vehicle_brand or None,
+            vehicle_model or None,
+            vehicle_color or None,
+            vehicle_id,
+            user_id
+        ))
+
+        if cursor.rowcount == 0:
+            db.rollback()
+            return jsonify({
+                "status": "ERROR",
+                "message": "Vehicle not found or no changes made."
+            }), 404
+
+        db.commit()
+
+        return jsonify({
+            "status": "SUCCESS",
+            "message": "Vehicle updated successfully!"
+        }), 200
+
+    except Exception as e:
+        if db:
+            db.rollback()
+        print("Update vehicle error:", e)
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to update vehicle."
         }), 500
 
     finally:
@@ -1749,6 +1911,92 @@ def play_cctv_recording(recording_id):
             db.close()
 
 
+# ============================================================
+# MOBILE APP PAYMENT & VIOLATION HISTORY APIs
+# ============================================================
+
+@app.route("/api/violations")
+def api_violations():
+    plate = request.args.get("plate", "").strip().upper()
+    if not plate:
+        return jsonify({"violations": []})
+
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute("""
+        SELECT violation_id, plate_number, parking_zone,
+               violation_type, violation_status, fine_amount, violation_time
+        FROM parking_violations
+        WHERE UPPER(plate_number) = %s
+          AND violation_status IN ('Pending', 'Clamped')
+        ORDER BY violation_time DESC
+    """, (plate,))
+    rows = cursor.fetchall()
+    cursor.close()
+    db.close()
+
+    for r in rows:
+        r["fine_amount"] = float(r["fine_amount"] or 0)
+        if r.get("violation_time"):
+            r["violation_time"] = r["violation_time"].isoformat()
+
+    return jsonify({"violations": rows})
+
+
+@app.route("/api/pay", methods=["POST"])
+def api_pay():
+    data = request.get_json(silent=True) or {}
+    violation_ids = data.get("violation_ids", [])
+
+    if not violation_ids:
+        return jsonify({"status": "ERROR", "message": "No violations selected."}), 400
+
+    db = connect_db()
+    cursor = db.cursor()
+    placeholders = ",".join(["%s"] * len(violation_ids))
+    cursor.execute(f"""
+        UPDATE parking_violations
+        SET violation_status = 'Released',
+            released_at = NOW()
+        WHERE violation_id IN ({placeholders})
+    """, tuple(violation_ids))
+    db.commit()
+    cursor.close()
+    db.close()
+
+    return jsonify({"status": "SUCCESS"})
+
+
+@app.route("/api/payment-history")
+def api_payment_history():
+    plate = request.args.get("plate", "").strip().upper()
+    if not plate:
+        return jsonify({"history": []})
+
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute("""
+        SELECT violation_id, plate_number, parking_zone,
+               violation_type, violation_status, fine_amount,
+               violation_time, released_at
+        FROM parking_violations
+        WHERE UPPER(plate_number) = %s
+          AND violation_status = 'Released'
+        ORDER BY released_at DESC, violation_time DESC
+    """, (plate,))
+    rows = cursor.fetchall()
+    cursor.close()
+    db.close()
+
+    for r in rows:
+        r["fine_amount"] = float(r["fine_amount"] or 0)
+        if r.get("violation_time"):
+            r["violation_time"] = r["violation_time"].isoformat()
+        if r.get("released_at"):
+            r["released_at"] = r["released_at"].isoformat()
+
+    return jsonify({"history": rows})
+
 
 if __name__ == "__main__":
 
@@ -1762,7 +2010,3 @@ if __name__ == "__main__":
     monitor_thread.start()
 
     app.run(debug=True, use_reloader=False)
-
-
-
-
