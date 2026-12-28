@@ -37,10 +37,108 @@ from cctv.recording_database import save_recording
 # CAMERA CONFIGURATION
 # ==================================================
 
-CAMERA_ID = "CAM-03"
 CAMERA_NAME = "SCPS_WEBCAM_01"
 
-MOCK_CAMERA_SLOT = "T02"
+MOCK_CAMERA_SLOTS = {
+    "HRP-01": {
+        "location_name": "Desasiswa Harapan",
+        "zone_role": "Student"
+    },
+    "HRP-02": {
+        "location_name": "Desasiswa Harapan",
+        "zone_role": "Student"
+    },
+    "HRP-03": {
+        "location_name": "Desasiswa Harapan",
+        "zone_role": "Student"
+    },
+    "HRP-04": {
+        "location_name": "Desasiswa Harapan",
+        "zone_role": "Student"
+    },
+    "HRP-05": {
+        "location_name": "Desasiswa Harapan",
+        "zone_role": "Student"
+    },
+    "HRP-06": {
+        "location_name": "Desasiswa Harapan",
+        "zone_role": "Student"
+    },
+    "MSJ-01": {
+        "location_name": "Mosque Area",
+        "zone_role": "Student"
+    },
+    "MSJ-02": {
+        "location_name": "Mosque Area",
+        "zone_role": "Student"
+    },
+    "MSJ-03": {
+        "location_name": "Mosque Area",
+        "zone_role": "Student"
+    },
+    "MSJ-04": {
+        "location_name": "Mosque Area",
+        "zone_role": "Student"
+    },
+    "T01": {
+        "location_name": "School CS",
+        "zone_role": "Staff"
+    },
+    "T02": {
+        "location_name": "School CS",
+        "zone_role": "Staff"
+    },
+    "T03": {
+        "location_name": "School CS",
+        "zone_role": "Staff"
+    },
+    "T04": {
+        "location_name": "School CS",
+        "zone_role": "Staff"
+    }
+}
+
+
+def select_mock_camera_slot():
+
+    print("\n======================================")
+    print("SCPS MOCK CAMERA CONFIGURATION")
+    print("======================================")
+
+    slot_ids = list(MOCK_CAMERA_SLOTS.keys())
+
+    for index, slot_id in enumerate(slot_ids, start=1):
+
+        slot = MOCK_CAMERA_SLOTS[slot_id]
+
+        print(
+            f"{index}. {slot_id} - "
+            f"{slot['location_name']} "
+            f"({slot['zone_role']})"
+        )
+
+    while True:
+
+        try:
+            selection = int(input("\nSelect parking slot: "))
+
+            if 1 <= selection <= len(slot_ids):
+                selected_slot_id = slot_ids[selection - 1]
+                break
+
+            print("Invalid selection. Try again.")
+
+        except ValueError:
+            print("Please enter a valid number.")
+
+    selected_slot = MOCK_CAMERA_SLOTS[selected_slot_id]
+
+    print("\nSelected Parking Configuration:")
+    print("Slot ID:", selected_slot_id)
+    print("Location:", selected_slot["location_name"])
+    print("Zone Role:", selected_slot["zone_role"])
+
+    return selected_slot_id, selected_slot
 
 CAMERA_WIDTH = 1920
 CAMERA_HEIGHT = 1080
@@ -207,21 +305,19 @@ class MockParkingOccupancyTracker:
 def run_live_camera(camera_index=0):
 
     # ----------------------------------------------
-    # CAMERA ZONE LOOKUP
+    # SELECT MOCK PARKING SLOT
     # ----------------------------------------------
 
-    camera_zone = get_zone_by_camera(CAMERA_ID)
+    MOCK_CAMERA_SLOT, camera_zone = select_mock_camera_slot()
 
-    if camera_zone is None:
-
-        raise ValueError(
-            f"Unknown camera ID: {CAMERA_ID}"
-        )
+    CAMERA_ID = f"MOCK-CAM-{MOCK_CAMERA_SLOT}"
 
     camera_location = camera_zone["location_name"]
     camera_zone_role = camera_zone["zone_role"]
 
-    print("Camera ID:", CAMERA_ID)
+    print("\nCamera ID:", CAMERA_ID)
+    print("Camera Name:", CAMERA_NAME)
+    print("Parking Slot:", MOCK_CAMERA_SLOT)
     print("Camera Location:", camera_location)
     print("Camera Zone:", camera_zone_role)
 
