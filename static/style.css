@@ -3290,7 +3290,7 @@ textarea {
 
 .jk-login-header h1 {
     margin: 0;
-    color: #1e40af;
+    color: #004052ff;
     font-size: 32px;
     font-weight: 800;
 }
@@ -3578,4 +3578,479 @@ body.jk-login-page {
     .jk-login-footer {
         padding: 8px;
     }
+}
+
+/* ==================================
+   SCPS DARK TEAL COLOUR THEME
+================================== */
+
+:root {
+    --ink-black: #002029ff;
+    --jet-black: #00303dff;
+    --dark-teal: #004052ff;
+    --dark-teal-2: #005066ff;
+    --dark-teal-3: #00607aff;
+
+    --page-background: #f3f7f8;
+    --card-background: #ffffff;
+    --border-color: #dce7e9;
+    --text-primary: #002029ff;
+    --text-secondary: #526b72;
+}
+
+/* Main background */
+body {
+    background-color: var(--page-background);
+    color: var(--text-primary);
+}
+
+/* Sidebar */
+.sidebar {
+    background: var(--ink-black);
+}
+
+.sidebar a {
+    color: #ffffff;
+}
+
+.sidebar a:hover,
+.sidebar a.active {
+    background: var(--dark-teal);
+}
+
+/* Headings */
+h1, h2, h3, h4 {
+    color: var(--jet-black);
+}
+
+/* Cards and containers */
+.card,
+.dashboard-card,
+.content-card,
+.payment-summary-card {
+    background-color: var(--card-background);
+    border-color: var(--border-color);
+}
+
+/* Buttons */
+button,
+.btn,
+.primary-btn {
+    background-color: var(--dark-teal);
+    color: #ffffff;
+    border-color: var(--dark-teal);
+}
+
+button:hover,
+.btn:hover,
+.primary-btn:hover {
+    background-color: var(--dark-teal-2);
+}
+
+/* Secondary buttons */
+.secondary-btn {
+    background-color: var(--dark-teal-3);
+    color: #ffffff;
+}
+
+/* Form fields */
+input,
+select,
+textarea {
+    border-color: var(--border-color);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--dark-teal-3);
+    outline-color: var(--dark-teal-3);
+}
+
+/* Tables */
+table th {
+    background-color: var(--jet-black);
+    color: #ffffff;
+}
+
+table td {
+    border-color: var(--border-color);
+}
+
+/* Links */
+a {
+    color: var(--dark-teal-2);
+}
+
+a:hover {
+    color: var(--dark-teal-3);
+}
+
+/* Navigation and accent elements */
+.navbar,
+.section-header {
+    background-color: var(--jet-black);
+    color: #ffffff;
+}
+
+/* Keep warning, violation and payment status colours unchanged */
+
+/* ==================================
+   SCPS JK LOGIN - DARK TEAL THEME
+================================== */
+
+.login-page,
+body.login-page {
+    background: linear-gradient(
+        135deg,
+        #002029ff,
+        #00303dff,
+        #004052ff
+    );
+    color: #002029ff;
+}
+
+/* Login container */
+.login-container {
+    background: #ffffff;
+    border: 1px solid #dce7e9;
+    border-radius: 14px;
+    box-shadow: 0 10px 35px rgba(0, 32, 41, 0.2);
+}
+
+/* Login title */
+.login-container h1,
+.login-container h2 {
+    color: #00303dff;
+}
+
+/* Description */
+.login-container p {
+    color: #526b72;
+}
+
+/* Input fields */
+.login-container input {
+    background: #f7fafb;
+    border: 1px solid #dce7e9;
+    color: #002029ff;
+    border-radius: 8px;
+}
+
+.login-container input:focus {
+    border-color: #00607aff;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(0, 96, 122, 0.12);
+}
+
+/* Login button */
+.login-container button,
+.login-container .login-btn {
+    background: #004052ff;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    transition: background 0.2s ease;
+}
+
+.login-container button:hover,
+.login-container .login-btn:hover {
+    background: #005066ff;
+}
+
+/* Links */
+.login-container a {
+    color: #005066ff;
+}
+
+.login-container a:hover {
+    color: #00607aff;
+}
+
+/* Error and success messages */
+.login-container .error-message {
+    color: #dc2626;
+}
+
+.login-container .success-message {
+    color: #15803d;
+}
+
+/* ==================================
+   JK LOGIN - DARK TEAL THEME
+================================== */
+
+/* ==================================
+   JK LOGIN - DARK TEAL GRADIENT
+================================== */
+
+body.jk-login-page {
+    min-height: 100vh;
+    background: linear-gradient(
+        135deg,
+        #002029ff 0%,
+        #00303dff 25%,
+        #004052ff 50%,
+        #005066ff 75%,
+        #00607aff 100%
+    ) !important;
+
+    background-attachment: fixed;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Login card */
+body.jk-login-page .login-container {
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.25);
+}
+
+/* Login headings */
+body.jk-login-page .login-container h1,
+body.jk-login-page .login-container h2 {
+    color: #00303dff !important;
+}
+
+/* Text */
+body.jk-login-page .login-container p,
+body.jk-login-page .login-container label {
+    color: #00303dff;
+}
+
+/* Input fields */
+body.jk-login-page #email,
+body.jk-login-page #password {
+    background: #f3f7f8 !important;
+    border: 1px solid #b9cdd2 !important;
+    color: #002029ff !important;
+}
+
+body.jk-login-page #email:focus,
+body.jk-login-page #password:focus {
+    border-color: #00607aff !important;
+    box-shadow: 0 0 0 3px rgba(0, 96, 122, 0.15);
+    outline: none;
+}
+
+/* Login button */
+body.jk-login-page .login-container button {
+    background: #004052ff !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+
+body.jk-login-page .login-container button:hover {
+    background: #005066ff !important;
+}
+
+/* Links */
+body.jk-login-page .login-container a {
+    color: #005066ff !important;
+}
+
+/* ==================================
+   JK LOGIN BUTTON - FORCE DARK TEAL
+================================== */
+
+body.jk-login-page .login-container button,
+body.jk-login-page .login-container button[type="submit"],
+body.jk-login-page .login-container input[type="submit"],
+body.jk-login-page .login-container .login-btn,
+body.jk-login-page .login-container .btn {
+    background: linear-gradient(
+        135deg,
+        #004052ff,
+        #005066ff,
+        #00607aff
+    ) !important;
+
+    background-color: #004052ff !important;
+    color: #ffffff !important;
+    border: none !important;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+body.jk-login-page .login-container button:hover,
+body.jk-login-page .login-container input[type="submit"]:hover,
+body.jk-login-page .login-container .login-btn:hover,
+body.jk-login-page .login-container .btn:hover {
+    background: linear-gradient(
+        135deg,
+        #002029ff,
+        #004052ff
+    ) !important;
+
+    color: #ffffff !important;
+}
+
+/* ==================================
+   JK LOGIN BUTTON - DARK TEAL GRADIENT
+================================== */
+
+/* JK LOGIN BUTTON - SOLID TEAL */
+
+body.jk-login-page .jk-login-container .jk-login-button{
+    display: block;
+    width: 100%;
+    padding: 14px 20px;
+
+    background: #004052ff !important;
+    background-image: none !important;
+
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 8px;
+
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.3s ease;
+}
+
+/* Hover */
+body.jk-login-page .jk-login-container .jk-login-button:hover {
+    background: rgb(0, 138, 176) !important;
+    background-image: none !important;
+}
+
+/* Click */
+body.jk-login-page .jk-login-container .jk-login-button:active {
+    background: #00303dff !important;
+}
+
+/* ==================================
+   SCPS SIDEBAR - SOLID DARK TEAL
+================================== */
+
+.sidebar {
+    background: #004052ff !important;
+    background-image: none !important;
+}
+
+/* Sidebar links */
+.sidebar a {
+    color: #ffffff !important;
+}
+
+/* Hover effect */
+.sidebar a:hover {
+    background: #005066ff !important;
+    color: #ffffff !important;
+}
+
+/* Active sidebar link */
+.sidebar a.active {
+    background: #00303dff !important;
+    color: #ffffff !important;
+}
+
+/* Sidebar headings and text */
+.sidebar h1,
+.sidebar h2,
+.sidebar h3,
+.sidebar p,
+.sidebar span {
+    color: #ffffff;
+}
+
+/* ==================================
+   FIXED SIDEBAR - NO SCROLL
+================================== */
+
+.sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: 250px;
+
+    overflow-y: hidden !important;
+    overflow-x: hidden !important;
+
+    background: #004052ff !important;
+    z-index: 1000;
+}
+
+.main-content {
+    margin-left: 250px;
+}
+
+/* ==================================
+   SIDEBAR - REDUCE MENU SPACING
+================================== */
+
+.sidebar {
+    gap: 5px !important;
+}
+
+.sidebar a {
+    margin-bottom: 3px !important;
+    padding: 10px 15px !important;
+    line-height: 1.3;
+}
+
+/* If menu items are inside a list */
+.sidebar ul {
+    gap: 5px !important;
+    padding: 0;
+}
+
+.sidebar li {
+    margin-bottom: 3px !important;
+}
+
+/* =========================================
+   GLOBAL SCPS BUTTON THEME — TEAL
+========================================= */
+
+/* All buttons */
+button,
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+.btn,
+.button,
+.cctv-button {
+    background: #004052ff !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    border: 1px solid #004052ff !important;
+}
+
+/* Hover */
+button:hover,
+input[type="button"]:hover,
+input[type="submit"]:hover,
+input[type="reset"]:hover,
+.btn:hover,
+.button:hover,
+.cctv-button:hover {
+    background: #005066ff !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    border-color: #005066ff !important;
+}
+
+/* Active / clicked */
+button:active,
+input[type="button"]:active,
+input[type="submit"]:active,
+input[type="reset"]:active,
+.btn:active,
+.button:active {
+    background: #00303dff !important;
+    color: #ffffff !important;
+}
+
+/* Disabled buttons */
+button:disabled,
+input[type="button"]:disabled,
+input[type="submit"]:disabled,
+.btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
