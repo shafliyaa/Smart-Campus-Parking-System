@@ -1,0 +1,93 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SCPS - JK Personnel Login</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body class="jk-login-page">
+
+    <div class="jk-login-container">
+
+        <div class="jk-login-header">
+
+            <div class="jk-login-icon">🛡️</div>
+
+            <h1>SCPS</h1>
+
+            <h2>Security Personnel Portal</h2>
+
+            <p>Jabatan Keselamatan</p>
+
+        </div>
+
+        <div class="jk-login-divider"></div>
+
+        <div class="jk-login-content">
+
+            <h3>Welcome Back</h3>
+
+            <p class="jk-login-description">
+                Please sign in to access the security monitoring dashboard.
+            </p>
+
+            <form action="{{ url_for('jklogin') }}" method="POST">
+
+                <div class="jk-form-group">
+
+                    <label for="email">Email Address</label>
+
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        placeholder="Enter your JK email"
+                        required
+                    >
+
+                </div>
+
+                <div class="jk-form-group">
+
+                    <label for="password">Password</label>
+
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Enter your password"
+                        required
+                    >
+
+                </div>
+
+                <button type="submit" class="jk-login-button">
+                    Sign In to JK Dashboard
+                </button>
+
+            </form>
+
+            {% if error %}
+                <div class="jk-login-error">
+                    {{ error }}
+                </div>
+            {% endif %}
+
+        </div>
+
+        <div class="jk-login-footer">
+            <p>Smart Campus Parking System</p>
+            <span>Authorized Personnel Only</span>
+        </div>
+
+    </div>
+
+</body>
+</html>
