@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'dashboard_page.dart';
+import 'register_page.dart';
 
 void main() {
   runApp(const SCPSApp());
@@ -57,7 +58,7 @@ class _LoginPageState extends State<LoginPage> {
     if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Sila masukkan email dan password.'),
+          content: Text('Please enter your email and password.'),
         ),
       );
       return;
@@ -84,6 +85,20 @@ class _LoginPageState extends State<LoginPage> {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final user = Map<String, dynamic>.from(data['user'] ?? {});
+        final role = (user['role'] ?? '').toString().trim().toLowerCase();
+
+        // Prevent Admins / Committee Members from logging in on this page
+        if (role != 'student' && role != 'staff') {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Access denied. This page is for users (Students/Staff) only.',
+              ),
+              backgroundColor: Color(0xFF461220),
+            ),
+          );
+          return;
+        }
 
         if (!mounted) return;
         Navigator.pushReplacement(
@@ -95,8 +110,8 @@ class _LoginPageState extends State<LoginPage> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Login gagal (${response.statusCode}): ${response.body}'),
-            backgroundColor: Colors.red,
+            content: Text('Login failed (${response.statusCode}): ${response.body}'),
+            backgroundColor: const Color(0xFF8C2F39),
           ),
         );
       }
@@ -104,8 +119,8 @@ class _LoginPageState extends State<LoginPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Ralat sambungan ke backend: $e'),
-          backgroundColor: Colors.red,
+          content: Text('Error connecting to backend: $e'),
+          backgroundColor: const Color(0xFF8C2F39),
         ),
       );
     } finally {
@@ -139,7 +154,7 @@ class _LoginPageState extends State<LoginPage> {
                       height: 90,
                       width: 90,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF172554),
+                        color: const Color(0xFF461220), // Night Bordeaux
                         borderRadius: BorderRadius.circular(25),
                       ),
                       child: const Icon(
@@ -154,7 +169,7 @@ class _LoginPageState extends State<LoginPage> {
                       style: TextStyle(
                         fontSize: 30,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF172554),
+                        color: Color(0xFF461220), // Night Bordeaux
                         letterSpacing: 2,
                       ),
                     ),
@@ -162,7 +177,7 @@ class _LoginPageState extends State<LoginPage> {
                       'SMART CAMPUS PARKING SYSTEM',
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.blueGrey,
+                        color: Color(0xFF8C2F39), // Burnt Rose
                         letterSpacing: 1.2,
                       ),
                     ),
@@ -177,7 +192,7 @@ class _LoginPageState extends State<LoginPage> {
                 style: TextStyle(
                   fontSize: 27,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF172554),
+                  color: Color(0xFF461220), // Night Bordeaux
                 ),
               ),
 
@@ -187,7 +202,7 @@ class _LoginPageState extends State<LoginPage> {
                 'Sign in to manage your campus parking.',
                 style: TextStyle(
                   fontSize: 14,
-                  color: Colors.blueGrey,
+                  color: Color(0xFF6B4E52),
                 ),
               ),
 
@@ -199,6 +214,7 @@ class _LoginPageState extends State<LoginPage> {
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
+                  color: Color(0xFF461220),
                 ),
               ),
 
@@ -209,12 +225,22 @@ class _LoginPageState extends State<LoginPage> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   hintText: 'Enter your email',
-                  prefixIcon: const Icon(Icons.email_outlined),
+                  prefixIcon: const Icon(
+                    Icons.email_outlined,
+                    color: Color(0xFF8C2F39),
+                  ),
                   filled: true,
                   fillColor: Colors.white,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: Color(0xFF8C2F39),
+                      width: 1.5,
+                    ),
                   ),
                 ),
               ),
@@ -227,6 +253,7 @@ class _LoginPageState extends State<LoginPage> {
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
+                  color: Color(0xFF461220),
                 ),
               ),
 
@@ -237,12 +264,16 @@ class _LoginPageState extends State<LoginPage> {
                 obscureText: _hidePassword,
                 decoration: InputDecoration(
                   hintText: 'Enter your password',
-                  prefixIcon: const Icon(Icons.lock_outline),
+                  prefixIcon: const Icon(
+                    Icons.lock_outline,
+                    color: Color(0xFF8C2F39),
+                  ),
                   suffixIcon: IconButton(
                     icon: Icon(
                       _hidePassword
                           ? Icons.visibility_off_outlined
                           : Icons.visibility_outlined,
+                      color: const Color(0xFF8C2F39),
                     ),
                     onPressed: () {
                       setState(() {
@@ -256,6 +287,13 @@ class _LoginPageState extends State<LoginPage> {
                     borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide.none,
                   ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: Color(0xFF8C2F39),
+                      width: 1.5,
+                    ),
+                  ),
                 ),
               ),
 
@@ -268,7 +306,7 @@ class _LoginPageState extends State<LoginPage> {
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _handleLogin,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF172554),
+                    backgroundColor: const Color(0xFF461220), // Night Bordeaux
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -297,22 +335,16 @@ class _LoginPageState extends State<LoginPage> {
                   children: [
                     const Text(
                       "Don't have an account? ",
-                      style: TextStyle(color: Colors.blueGrey),
+                      style: TextStyle(color: Color(0xFF6B4E52)),
                     ),
                     GestureDetector(
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Registration screen will be added next.',
-                            ),
-                          ),
-                        );
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterPage()));
                       },
                       child: const Text(
                         'Register',
                         style: TextStyle(
-                          color: Color(0xFF172554),
+                          color: Color(0xFF8C2F39), // Burnt Rose
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -328,7 +360,7 @@ class _LoginPageState extends State<LoginPage> {
                   'Smart Parking • Smarter Campus',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.blueGrey,
+                    color: Color(0xFF6B4E52),
                   ),
                 ),
               ),
