@@ -2,6 +2,7 @@ import json
 import re
 import tempfile
 import threading
+from functools import wraps
 
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -37,6 +38,22 @@ import secrets
 app = Flask(__name__)
 app.secret_key = "wae1234"
 
+def admin_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+
+        # Check whether someone is logged in
+        if "user_id" not in session:
+            return redirect(url_for("jklogin"))
+
+        # Check whether the account is Admin
+        if session.get("role") != "Admin":
+            return "403 - Access Denied. Admin only.", 403
+
+        return f(*args, **kwargs)
+
+    return decorated_function
+
 from flask_cors import CORS
 CORS(app, supports_credentials=True)
 
@@ -55,6 +72,8 @@ def dashboard_page():
 @app.route("/frontend/<path:filename>")
 def serve_frontend(filename):
     return send_from_directory("frontend", filename)
+
+
 
 @app.route("/jkdashboard")
 def jkdashboard():
