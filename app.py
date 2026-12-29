@@ -1931,7 +1931,53 @@ def play_cctv_recording(recording_id):
         if db is not None:
             db.close()
 
+@app.route("/api/jk/violation-alerts", methods=["GET"])
+def jk_violation_alerts():
 
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT
+                violation_id,
+                plate_number,
+                user_role,
+                parking_zone,
+                violation_type,
+                violation_time
+            FROM parking_violations
+            WHERE violation_status = 'Pending'
+            ORDER BY violation_time DESC
+        """)
+
+        alerts = cursor.fetchall()
+
+        # Convert datetime values into JSON-compatible strings
+        for alert in alerts:
+            if alert["violation_time"]:
+                alert["violation_time"] = alert["violation_time"].strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                )
+
+        return jsonify({"alerts": alerts})
+
+    except Exception as e:
+        print("JK violation alerts error:", e)
+        return jsonify({
+            "alerts": [],
+            "error": "Unable to retrieve violation alerts"
+        }), 500
+
+    finally:
+        cursor.close()
+        db.close()
+
+@app.route("/jk-logout", methods=["POST"])
+@admin_required
+def jk_logout():
+    session.clear()
+    return redirect(url_for("jklogin"))
 
 if __name__ == "__main__":
 
@@ -1945,7 +1991,3 @@ if __name__ == "__main__":
     monitor_thread.start()
 
     app.run(debug=True, use_reloader=False)
-
-
-
-

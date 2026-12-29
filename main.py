@@ -281,6 +281,23 @@ def load_grace_periods():
 
     print(f"{len(grace_periods)} active grace period(s) loaded from database.")
 
+def monitor_grace_period(plate_number, vehicle_present=True):
+
+    if not vehicle_present:
+        cancel_grace_period(plate_number)
+        return "DEPARTURE_DETECTED"
+
+    if plate_number not in grace_periods:
+        return "NO_ACTIVE_GRACE_PERIOD"
+
+    result = check_grace_period(plate_number)
+
+    if result == "Expired":
+        enforce_grace_parking(plate_number)
+        return "VIOLATION_RECORDED"
+
+    return "GRACE_PERIOD_ACTIVE"
+
 
 if __name__ == "__main__":
 

@@ -242,7 +242,10 @@
 </head>
 <body>
 
-    <a href="/frontend/dashboard.html" class="btn-back">← Back to Dashboard</a>
+        <a href="{{ url_for('jkdashboard') if request.args.get('from_page') == 'jk' else url_for('dashboard') }}"
+        class="btn-back">
+            ← Back to Dashboard
+        </a>
 
     <!-- Left Slide-out Sidebar Drawer -->
     <aside class="sidebar-drawer" id="sidebar-drawer">

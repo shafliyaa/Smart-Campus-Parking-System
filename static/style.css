@@ -4054,3 +4054,117 @@ input[type="submit"]:disabled,
     opacity: 0.55;
     cursor: not-allowed;
 }
+
+/* LOGOUT BUTTON - MATCH SIDEBAR MENU STYLE */
+
+.logout-button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 14px 20px;
+    margin: 4px 0;
+
+    background: #4f000b !important;
+    color: #ffffff !important;
+
+    border: none !important;
+    border-radius: 10px;
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.logout-button:hover {
+    background: rgba(190, 55, 65, 0.30) !important;
+    border-left-color: #e07880 !important;
+}
+
+.logout-button:active {
+    background: rgba(190, 55, 65, 0.40) !important;
+}
+
+/* =====================================
+   CLAMPING QUICK NAVIGATION
+===================================== */
+
+.clamping-navigation {
+    display: flex;
+    gap: 12px;
+    margin: 25px 0;
+    flex-wrap: wrap;
+}
+
+.clamping-nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 13px 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #334155;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.clamping-nav-btn:hover {
+    transform: translateY(-2px);
+    border-color: #cbd5e1;
+    background: #f8fafc;
+}
+
+.pending-nav:hover {
+    color: #d97706;
+    border-color: #f59e0b;
+}
+
+.active-nav:hover {
+    color: #2563eb;
+    border-color: #3b82f6;
+}
+
+.released-nav:hover {
+    color: #059669;
+    border-color: #10b981;
+}
+
+.nav-count {
+    min-width: 23px;
+    height: 23px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+.clamping-panel {
+    scroll-margin-top: 20px;
+}
+
+@media (max-width: 650px) {
+    .clamping-navigation {
+        flex-direction: column;
+    }
+
+    .clamping-nav-btn {
+        justify-content: space-between;
+    }
+}

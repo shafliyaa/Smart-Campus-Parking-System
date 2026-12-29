@@ -1,11 +1,13 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Grace Period Monitoring | SCPS</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
 </head>
 
 <body class="grace-page">
@@ -14,6 +16,7 @@
 
     <!-- Sidebar -->
     <aside class="sidebar">
+
         <div class="sidebar-brand">
             <div class="brand-icon">🚘</div>
             <h2>SMART CAMPUS<br>PARKING SYSTEM</h2>
@@ -21,13 +24,14 @@
         </div>
 
         <div class="sidebar-menu">
+
             <p class="menu-label">MAIN MENU</p>
 
             <a href="/jkdashboard">
                 <span>▦</span> Dashboard
             </a>
 
-            <a href="/occupancy">
+            <a href="{{ url_for('campus_map_page', from_page='jk') }}">
                 <span>🅿</span> Parking Occupancy
             </a>
 
@@ -42,15 +46,30 @@
             <a href="/clamping">
                 <span>🔒</span> Clamping Management
             </a>
-            <a href="/cctv"><span>📹</span> CCTV Monitoring</a>
-            <a href="{{ url_for('jk_payment') }}"><span>💳</span>Payment Management</a>
+
+            <a href="/cctv">
+                <span>📹</span> CCTV Monitoring
+            </a>
+
+            <a href="{{ url_for('jk_payment') }}">
+                <span>💳</span> Payment Management
+            </a>
+
+            <form action="{{ url_for('jk_logout') }}" method="POST">
+                <button type="submit" class="logout-button">
+                    <span>↪</span> Log Out
+                </button>
+            </form>
+
         </div>
 
         <div class="sidebar-footer">
             <p>SMART CAMPUS PARKING</p>
             <small>Security Administration</small>
         </div>
+
     </aside>
+
 
     <!-- Main Content -->
     <main class="main-content grace-content">
@@ -59,13 +78,19 @@
             ☰ Menu
         </button>
 
+
         <!-- Page Header -->
         <header class="grace-header">
+
             <div>
-                <p class="grace-breadcrumb">MAIN MENU / MONITORING</p>
+                <p class="grace-breadcrumb">
+                    MAIN MENU / MONITORING
+                </p>
+
                 <h1>Grace Period Monitoring</h1>
+
                 <p class="grace-description">
-                    Monitor vehicles currently under the 10-minute grace period
+                    Monitor vehicles currently under the grace period
                     and track their remaining time.
                 </p>
             </div>
@@ -74,36 +99,59 @@
                 <span class="online-dot"></span>
                 Live Monitoring
             </div>
+
         </header>
+
 
         <!-- Active Grace Periods -->
         <section class="grace-section">
 
             <div class="grace-section-heading">
+
                 <div>
                     <h2>Active Grace Periods</h2>
-                    <p>Vehicles that must move from restricted parking zones.</p>
+
+                    <p>
+                        Vehicles that must move from restricted parking zones.
+                    </p>
                 </div>
 
                 <div class="active-count">
-                    <span id="active-count">{{ vehicles|length }}</span>
+
+                    <span id="active-count">
+                        {{ vehicles|length }}
+                    </span>
+
                     <small>Active Vehicles</small>
+
                 </div>
+
             </div>
+
 
             <div class="grace-table-card">
 
                 <div class="grace-table-top">
+
                     <div>
                         <h3>Vehicle Monitoring List</h3>
-                        <p>Countdown updates automatically every second.</p>
+
+                        <p>
+                            Countdown updates automatically every second.
+                        </p>
                     </div>
 
-                    <span class="grace-duration">10 MINUTE GRACE PERIOD</span>
+                    <span class="grace-duration">
+                        {{ grace_minutes }} MINUTE GRACE PERIOD
+                    </span>
+
                 </div>
 
+
                 <div class="grace-table-wrapper">
+
                     <table class="grace-table">
+
                         <thead>
                             <tr>
                                 <th>PLATE NUMBER</th>
@@ -114,10 +162,13 @@
                             </tr>
                         </thead>
 
+
                         <tbody id="grace-period-table">
 
                             {% for vehicle in vehicles %}
+
                             <tr>
+
                                 <td>
                                     <strong class="plate-number">
                                         {{ vehicle.plate_number }}
@@ -125,11 +176,15 @@
                                 </td>
 
                                 <td>{{ vehicle.user_role }}</td>
+
                                 <td>{{ vehicle.parking_zone }}</td>
+
                                 <td>{{ vehicle.start_time }}</td>
 
                                 <td>
+
                                     <div class="timer-container">
+
                                         <strong class="countdown"
                                             data-seconds="{{ vehicle.time_remaining_seconds }}">
                                             {{ vehicle.time_remaining }}
@@ -139,183 +194,341 @@
                                             <div class="timer-progress"></div>
                                         </div>
 
-                                        <span class="timer-status">Active</span>
+                                        <span class="timer-status">
+                                            Active
+                                        </span>
+
                                     </div>
+
                                 </td>
+
                             </tr>
 
                             {% else %}
+
                             <tr>
                                 <td colspan="5" class="empty-table">
                                     No active grace periods at the moment.
                                 </td>
                             </tr>
+
                             {% endfor %}
 
                         </tbody>
+
                     </table>
+
                 </div>
+
 
                 <!-- Timer Legend -->
                 <div class="timer-legend">
-                    <span><i class="legend-dot green"></i> Active</span>
-                    <span><i class="legend-dot orange"></i> Warning</span>
-                    <span><i class="legend-dot red"></i> Final Warning</span>
+
+                    <span>
+                        <i class="legend-dot green"></i>
+                        Active
+                    </span>
+
+                    <span>
+                        <i class="legend-dot orange"></i>
+                        Warning
+                    </span>
+
+                    <span>
+                        <i class="legend-dot red"></i>
+                        Final Warning
+                    </span>
+
                 </div>
 
             </div>
+
         </section>
+
 
         <footer class="dashboard-footer">
             Smart Campus Parking System · Jabatan Keselamatan
         </footer>
 
     </main>
+
 </div>
 
-<script>
-    function updateCountdowns() {
 
-        document.querySelectorAll(".countdown").forEach(timer => {
+    <script>
 
-            let seconds = parseInt(timer.dataset.seconds);
+        // ================================
+        // GRACE PERIOD CONFIGURATION
+        // ================================
 
-            if (seconds > 0) {
-                seconds--;
-            }
+        // Uses the same duration passed by Flask.
+        const GRACE_MINUTES = Number("{{ grace_minutes|default(2) }}");
 
-            timer.dataset.seconds = seconds;
-
-            let minutes = Math.floor(seconds / 60);
-            let remainingSeconds = seconds % 60;
-
-            timer.textContent =
-                String(minutes).padStart(2, "0") + ":" +
-                String(remainingSeconds).padStart(2, "0");
-
-            let container = timer.closest(".timer-container");
-            let progress = container.querySelector(".timer-progress");
-            let status = container.querySelector(".timer-status");
-
-            let percentage = Math.max(0, Math.min(100, (seconds / 600) * 100));
-
-            progress.style.width = percentage + "%";
-
-            timer.className = "countdown";
-            progress.className = "timer-progress";
-
-            if (seconds > 300) {
-                timer.classList.add("timer-green");
-                progress.classList.add("timer-green-bg");
-                status.textContent = "Active";
-                status.className = "timer-status status-green";
-            }
-            else if (seconds > 120) {
-                timer.classList.add("timer-orange");
-                progress.classList.add("timer-orange-bg");
-                status.textContent = "Warning";
-                status.className = "timer-status status-orange";
-            }
-            else if (seconds > 0) {
-                timer.classList.add("timer-red");
-                progress.classList.add("timer-red-bg");
-                status.textContent = "Final Warning";
-                status.className = "timer-status status-red";
-            }
-            else {
-                timer.classList.add("timer-red");
-                progress.classList.add("timer-red-bg");
-                status.textContent = "Expired";
-                status.className = "timer-status status-red";
-            }
-
-        });
-    }
-
-    updateCountdowns();
-
-    setInterval(updateCountdowns, 1000);
+        const TOTAL_GRACE_SECONDS = GRACE_MINUTES * 60;
 
 
-    // Refresh vehicle data from Flask
-    async function refreshGracePeriods() {
+        // ================================
+        // UPDATE COUNTDOWN DISPLAY
+        // ================================
 
-        try {
-            const response = await fetch("/grace-periods-data");
+        function updateCountdowns() {
 
-            if (!response.ok) {
-                throw new Error("Unable to retrieve grace period data");
-            }
+            document.querySelectorAll(".countdown").forEach(timer => {
 
-            const data = await response.json();
+                let seconds = parseInt(timer.dataset.seconds, 10);
 
-            const table = document.getElementById("grace-period-table");
-            document.getElementById("active-count").textContent =
-                data.vehicles.length;
+                if (isNaN(seconds)) {
+                    seconds = 0;
+                }
 
-            if (data.vehicles.length === 0) {
-                table.innerHTML = `
-                    <tr>
-                        <td colspan="5" class="empty-table">
-                            No active grace periods at the moment.
-                        </td>
-                    </tr>
-                `;
-                return;
-            }
-
-            table.innerHTML = data.vehicles.map(vehicle => {
-
-                const seconds = Math.max(0, vehicle.time_remaining_seconds);
+                seconds = Math.max(0, seconds);
 
                 const minutes = Math.floor(seconds / 60);
+
                 const remainingSeconds = seconds % 60;
 
-                const formattedTime =
+                timer.textContent =
                     String(minutes).padStart(2, "0") + ":" +
                     String(remainingSeconds).padStart(2, "0");
 
-                return `
-                    <tr>
-                        <td>
-                            <strong class="plate-number">
-                                ${vehicle.plate_number}
-                            </strong>
-                        </td>
-                        <td>${vehicle.user_role}</td>
-                        <td>${vehicle.parking_zone}</td>
-                        <td>${vehicle.start_time}</td>
-                        <td>
-                            <div class="timer-container">
-                                <strong class="countdown"
-                                    data-seconds="${seconds}">
-                                    ${formattedTime}
-                                </strong>
-                                <div class="timer-bar">
-                                    <div class="timer-progress"></div>
-                                </div>
-                                <span class="timer-status">Active</span>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            }).join("");
+
+                const container = timer.closest(".timer-container");
+
+                const progress = container.querySelector(".timer-progress");
+
+                const status = container.querySelector(".timer-status");
+
+
+                // Calculate progress based on the actual grace duration.
+                const percentage = Math.max(
+                    0,
+                    Math.min(100, (seconds / TOTAL_GRACE_SECONDS) * 100)
+                );
+
+                progress.style.width = percentage + "%";
+
+
+                // Reset previous timer styles.
+                timer.className = "countdown";
+
+                progress.className = "timer-progress";
+
+
+                // Active: more than 50% time remaining.
+                if (seconds > TOTAL_GRACE_SECONDS * 0.5) {
+
+                    timer.classList.add("timer-green");
+
+                    progress.classList.add("timer-green-bg");
+
+                    status.textContent = "Active";
+
+                    status.className = "timer-status status-green";
+
+                }
+
+                // Warning: between 20% and 50%.
+                else if (seconds > TOTAL_GRACE_SECONDS * 0.2) {
+
+                    timer.classList.add("timer-orange");
+
+                    progress.classList.add("timer-orange-bg");
+
+                    status.textContent = "Warning";
+
+                    status.className = "timer-status status-orange";
+
+                }
+
+                // Final warning: 20% or less.
+                else if (seconds > 0) {
+
+                    timer.classList.add("timer-red");
+
+                    progress.classList.add("timer-red-bg");
+
+                    status.textContent = "Final Warning";
+
+                    status.className = "timer-status status-red";
+
+                }
+
+                // Timer expired.
+                else {
+
+                    timer.classList.add("timer-red");
+
+                    progress.classList.add("timer-red-bg");
+
+                    status.textContent = "Expired";
+
+                    status.className = "timer-status status-red";
+
+                }
+
+            });
+
+        }
+
+
+        // ================================
+        // AUTOMATIC COUNTDOWN
+        // ================================
+
+        function decreaseCountdowns() {
+
+            document.querySelectorAll(".countdown").forEach(timer => {
+
+                let seconds = parseInt(timer.dataset.seconds, 10);
+
+                if (isNaN(seconds)) {
+                    seconds = 0;
+                }
+
+                if (seconds > 0) {
+                    seconds--;
+                }
+
+                timer.dataset.seconds = seconds;
+
+            });
 
             updateCountdowns();
 
-        } catch (error) {
-            console.error("Grace period refresh error:", error);
         }
-    }
-
-    setInterval(refreshGracePeriods, 3000);
 
 
-    // Mobile sidebar
-    function toggleSidebar() {
-        document.querySelector(".sidebar").classList.toggle("show");
-    }
-</script>
+        updateCountdowns();
+
+        setInterval(decreaseCountdowns, 1000);
+
+
+        // ================================
+        // REFRESH VEHICLE DATA FROM FLASK
+        // ================================
+
+        async function refreshGracePeriods() {
+
+            try {
+
+                const response = await fetch("/grace-periods-data");
+
+                if (!response.ok) {
+                    throw new Error("Unable to retrieve grace period data");
+                }
+
+                const data = await response.json();
+
+                const table = document.getElementById("grace-period-table");
+
+                document.getElementById("active-count").textContent =
+                    data.vehicles.length;
+
+
+                if (data.vehicles.length === 0) {
+
+                    table.innerHTML = `
+                        <tr>
+                            <td colspan="5" class="empty-table">
+                                No active grace periods at the moment.
+                            </td>
+                        </tr>
+                    `;
+
+                    return;
+
+                }
+
+
+                table.innerHTML = data.vehicles.map(vehicle => {
+
+                    const seconds = Math.max(
+                        0,
+                        Number(vehicle.time_remaining_seconds) || 0
+                    );
+
+                    const minutes = Math.floor(seconds / 60);
+
+                    const remainingSeconds = seconds % 60;
+
+                    const formattedTime =
+                        String(minutes).padStart(2, "0") + ":" +
+                        String(remainingSeconds).padStart(2, "0");
+
+
+                    return `
+                        <tr>
+
+                            <td>
+                                <strong class="plate-number">
+                                    ${vehicle.plate_number}
+                                </strong>
+                            </td>
+
+                            <td>${vehicle.user_role}</td>
+
+                            <td>${vehicle.parking_zone}</td>
+
+                            <td>${vehicle.start_time}</td>
+
+                            <td>
+
+                                <div class="timer-container">
+
+                                    <strong class="countdown"
+                                        data-seconds="${seconds}">
+                                        ${formattedTime}
+                                    </strong>
+
+                                    <div class="timer-bar">
+                                        <div class="timer-progress"></div>
+                                    </div>
+
+                                    <span class="timer-status">
+                                        Active
+                                    </span>
+
+                                </div>
+
+                            </td>
+
+                        </tr>
+                    `;
+
+                }).join("");
+
+
+                updateCountdowns();
+
+            }
+
+            catch (error) {
+
+                console.error(
+                    "Grace period refresh error:",
+                    error
+                );
+
+            }
+
+        }
+
+
+        // Refresh server data every 3 seconds.
+        setInterval(refreshGracePeriods, 3000);
+
+
+        // ================================
+        // MOBILE SIDEBAR
+        // ================================
+
+        function toggleSidebar() {
+
+            document.querySelector(".sidebar").classList.toggle("show");
+
+        }
+
+    </script>
 
 </body>
 </html>
