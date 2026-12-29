@@ -58,24 +58,6 @@ from flask_cors import CORS
 CORS(app, supports_credentials=True)
 
 @app.route("/")
-def index():
-    return render_template("index.html")
-
-@app.route("/dashboard")
-def dashboard_page():
-
-    if "user_id" not in session:
-        return redirect(url_for("index"))
-
-    return redirect("/frontend/dashboard.html")
-
-@app.route("/frontend/<path:filename>")
-def serve_frontend(filename):
-    return send_from_directory("frontend", filename)
-
-
-
-@app.route("/jkdashboard")
 def jkdashboard():
     db = connect_db()
     cursor = db.cursor()
