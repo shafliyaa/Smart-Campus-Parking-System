@@ -38,6 +38,9 @@ import secrets
 app = Flask(__name__)
 app.secret_key = "wae1234"
 
+from flask_cors import CORS
+CORS(app, supports_credentials=True)
+
 def admin_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -54,10 +57,183 @@ def admin_required(f):
 
     return decorated_function
 
-from flask_cors import CORS
-CORS(app, supports_credentials=True)
+@app.route("/index")
+def index():
+    return render_template("index.html")
 
-@app.route("/")
+@app.route("/dashboard")
+def dashboard_page():
+
+    if "user_id" not in session:
+        return redirect(url_for("index"))
+
+    if session.get("role") == "Admin":
+        return redirect(url_for("jkdashboard"))
+
+    return redirect("/frontend/dashboard.html")
+
+@app.route("/frontend/<path:filename>")
+def serve_frontend(filename):
+    return send_from_directory("frontend", filename)
+
+
+@app.route("/", methods=["GET", "POST"])
+@app.route("/jklogin", methods=["GET", "POST"])
+def jklogin():
+
+    # Display JK login page
+    if request.method == "GET":
+        return render_template("jklogin.html")
+
+    # Process login form
+    email = request.form.get("email", "").strip().lower()
+    password = request.form.get("password", "")
+
+    if not email or not password:
+        return render_template(
+            "jklogin.html",
+            error="Please enter your email and password."
+        )
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor()
+
+        cursor.execute("""
+            SELECT user_id, password_hash, role
+            FROM users
+            WHERE email = %s
+            LIMIT 1
+        """, (email,))
+
+        user = cursor.fetchone()
+
+        if not user or not check_password_hash(user[1], password):
+            return render_template(
+                "jklogin.html",
+                error="Incorrect email or password."
+            )
+
+        if user[2] != "Admin":
+            return render_template(
+                "jklogin.html",
+                error="Access denied. Admin account required."
+            ), 403
+
+        # Create JK session
+        session.clear()
+        session["user_id"] = user[0]
+        session["role"] = user[2]
+
+        return redirect(url_for("jkdashboard"))
+
+    except Exception:
+        app.logger.exception("JK login error")
+
+        return render_template(
+            "jklogin.html",
+            error="Unable to process login. Please try again."
+        ), 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if db is not None:
+            db.close()
+
+
+@app.route("/api/jk-login", methods=["POST"])
+def api_jk_login():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "status": "ERROR",
+            "message": "Invalid login data."
+        }), 400
+
+    email = str(data.get("email", "")).strip().lower()
+    password = str(data.get("password", ""))
+
+    if not email or not password:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please enter your email and password."
+        }), 400
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor()
+
+        cursor.execute("""
+            SELECT
+                user_id,
+                full_name,
+                email,
+                password_hash,
+                role
+            FROM users
+            WHERE email = %s
+            LIMIT 1
+        """, (email,))
+
+        user = cursor.fetchone()
+
+        # Check login credentials
+        if not user or not check_password_hash(user[3], password):
+            return jsonify({
+                "status": "ERROR",
+                "message": "Incorrect email or password."
+            }), 401
+
+        # Only Admin accounts can access JK website
+        if user[4] != "Admin":
+            return jsonify({
+                "status": "ERROR",
+                "message": "Access denied. This login is for JK personnel only."
+            }), 403
+
+        # Create Admin session
+        session.clear()
+        session["user_id"] = user[0]
+        session["role"] = user[4]
+
+        return jsonify({
+            "status": "SUCCESS",
+            "message": "JK login successful!",
+            "user": {
+                "user_id": user[0],
+                "name": user[1],
+                "email": user[2],
+                "role": user[4]
+            }
+        }), 200
+
+    except Exception:
+        app.logger.exception("JK login error.")
+
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to connect to the database."
+        }), 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if db is not None:
+            db.close()
+
+@app.route("/jkdashboard")
+@admin_required
 def jkdashboard():
     db = connect_db()
     cursor = db.cursor()
@@ -174,6 +350,7 @@ def enforcement():
 
 
 @app.route("/violations")
+@admin_required
 def violations():
 
     db = connect_db()
@@ -266,6 +443,7 @@ def remove_violation():
     return redirect(url_for("violations"))
 
 @app.route("/grace-periods")
+@admin_required
 def grace_periods_page():
 
     db = connect_db()
@@ -402,6 +580,7 @@ def mark_clamped(violation_id):
     return redirect(url_for("clamping_management"))
 
 @app.route("/clamping")
+@admin_required
 def clamping_management():
     db = connect_db()
     cursor = db.cursor(dictionary=True)
@@ -530,6 +709,7 @@ def mark_released(violation_id):
 
 
 @app.route("/occupancy")
+@admin_required
 def occupancy_dashboard():
 
     db = None
@@ -949,8 +1129,7 @@ def get_synthetic_ocr_records():
 
 @app.route("/campus-map")
 def campus_map_page():
-    is_visitor = (request.args.get("mode") == "Student") or ("user_id" not in session)
-    return render_template("campus_map.html", is_visitor=is_visitor)
+    return render_template("campus_map.html")
 
 @app.route("/api/campus-map")
 def api_campus_map():
@@ -1151,15 +1330,22 @@ def api_login():
             print("PASSWORD MATCH:", check_password_hash(user[3], password))
 
         if not user or not check_password_hash(user[3], password):
-
             return jsonify({
                 "status": "ERROR",
                 "message": "Incorrect email or password. Please try again."
             }), 401
 
-        # Store logged-in user in Flask session
+        # Admin accounts must use the separate JK login
+        if user[4] == "Admin":
+            return jsonify({
+                "status": "ERROR",
+                "message": "Please use the JK website login."
+            }), 403
+
+        # Create normal Student/Staff session
         session.clear()
         session["user_id"] = user[0]
+        session["role"] = user[4]
 
         return jsonify({
             "status": "SUCCESS",
@@ -1176,7 +1362,7 @@ def api_login():
         }), 200
 
     except Exception:
-        app.logger.exception("Login error.")
+        app.logger.exception("Normal login error.")
 
         return jsonify({
             "status": "ERROR",
@@ -1189,7 +1375,6 @@ def api_login():
 
         if db is not None:
             db.close()
-
 
 
 @app.route("/api/profile", methods=["GET"])
@@ -1316,10 +1501,7 @@ def get_my_vehicle():
 
 @app.route("/api/register-vehicle", methods=["POST"])
 def register_vehicle():
-    data = request.get_json() or {}
-    user_id = session.get("user_id") or data.get("user_id")
-
-    if not user_id:
+    if "user_id" not in session:
         return jsonify({
             "status": "ERROR",
             "message": "Please log in first."
@@ -1371,7 +1553,7 @@ def register_vehicle():
             )
             VALUES (%s, %s, %s, %s, %s, %s)
         """, (
-            user_id,
+            session["user_id"],
             plate,
             vehicle_type or None,
             vehicle_brand or None,
@@ -1530,7 +1712,6 @@ def update_vehicle(vehicle_id):
             cursor.close()
         if db:
             db.close()
-
 @app.route("/notifications")
 def notifications_page():
     if "user_id" not in session:
@@ -1671,6 +1852,7 @@ def jk_create_payment():
 
 @app.route("/cctv")
 @app.route("/cctv/recordings")
+@admin_required
 def cctv_dashboard():
     db = None
     cursor = None
@@ -1911,58 +2093,6 @@ def play_cctv_recording(recording_id):
         if db is not None:
             db.close()
 
-@app.route("/api/jk/violation-alerts", methods=["GET"])
-def jk_violation_alerts():
-
-    db = connect_db()
-    cursor = db.cursor(dictionary=True)
-
-    try:
-        cursor.execute("""
-            SELECT
-                violation_id,
-                plate_number,
-                user_role,
-                parking_zone,
-                violation_type,
-                violation_time
-            FROM parking_violations
-            WHERE violation_status = 'Pending'
-            ORDER BY violation_time DESC
-        """)
-
-        alerts = cursor.fetchall()
-
-        # Convert datetime values into JSON-compatible strings
-        for alert in alerts:
-            if alert["violation_time"]:
-                alert["violation_time"] = alert["violation_time"].strftime(
-                    "%Y-%m-%d %H:%M:%S"
-                )
-
-        return jsonify({"alerts": alerts})
-
-    except Exception as e:
-        print("JK violation alerts error:", e)
-        return jsonify({
-            "alerts": [],
-            "error": "Unable to retrieve violation alerts"
-        }), 500
-
-    finally:
-        cursor.close()
-        db.close()
-
-@app.route("/jk-logout", methods=["POST"])
-@admin_required
-def jk_logout():
-    session.clear()
-    return redirect(url_for("jklogin"))
-
-# ============================================================
-# MOBILE APP PAYMENT & VIOLATION HISTORY APIs
-# ============================================================
-
 @app.route("/api/violations")
 def api_violations():
     plate = request.args.get("plate", "").strip().upper()
@@ -2045,6 +2175,52 @@ def api_payment_history():
 
     return jsonify({"history": rows})
 
+@app.route("/api/jk/violation-alerts", methods=["GET"])
+def jk_violation_alerts():
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT
+                violation_id,
+                plate_number,
+                user_role,
+                parking_zone,
+                violation_type,
+                violation_time
+            FROM parking_violations
+            WHERE violation_status = 'Pending'
+            ORDER BY violation_time DESC
+        """)
+
+        alerts = cursor.fetchall()
+
+        # Convert datetime values into JSON-compatible strings
+        for alert in alerts:
+            if alert["violation_time"]:
+                alert["violation_time"] = alert["violation_time"].strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                )
+
+        return jsonify({"alerts": alerts})
+
+    except Exception as e:
+        print("JK violation alerts error:", e)
+        return jsonify({
+            "alerts": [],
+            "error": "Unable to retrieve violation alerts"
+        }), 500
+
+    finally:
+        cursor.close()
+        db.close()
+
+@app.route("/jk-logout", methods=["POST"])
+@admin_required
+def jk_logout():
+    session.clear()
+    return redirect(url_for("jklogin"))
 
 if __name__ == "__main__":
 

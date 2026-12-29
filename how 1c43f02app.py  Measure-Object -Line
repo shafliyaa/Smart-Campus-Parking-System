@@ -1,0 +1,549 @@
+[1mdiff --git a/app.py b/app.py[m
+[1mindex c1aff73..100ac32 100644[m
+[1m--- a/app.py[m
+[1m+++ b/app.py[m
+[36m@@ -54,183 +54,10 @@[m [mdef admin_required(f):[m
+ [m
+     return decorated_function[m
+ [m
+[31m-@app.route("/index")[m
+[31m-def index():[m
+[31m-    return render_template("index.html")[m
+[32m+[m[32mfrom flask_cors import CORS[m
+[32m+[m[32mCORS(app, supports_credentials=True)[m
+ [m
+[31m-@app.route("/dashboard")[m
+[31m-def dashboard_page():[m
+[31m-[m
+[31m-    if "user_id" not in session:[m
+[31m-        return redirect(url_for("index"))[m
+[31m-[m
+[31m-    if session.get("role") == "Admin":[m
+[31m-        return redirect(url_for("jkdashboard"))[m
+[31m-[m
+[31m-    return redirect("/frontend/dashboard.html")[m
+[31m-[m
+[31m-@app.route("/frontend/<path:filename>")[m
+[31m-def serve_frontend(filename):[m
+[31m-    return send_from_directory("frontend", filename)[m
+[31m-[m
+[31m-[m
+[31m-@app.route("/", methods=["GET", "POST"])[m
+[31m-@app.route("/jklogin", methods=["GET", "POST"])[m
+[31m-def jklogin():[m
+[31m-[m
+[31m-    # Display JK login page[m
+[31m-    if request.method == "GET":[m
+[31m-        return render_template("jklogin.html")[m
+[31m-[m
+[31m-    # Process login form[m
+[31m-    email = request.form.get("email", "").strip().lower()[m
+[31m-    password = request.form.get("password", "")[m
+[31m-[m
+[31m-    if not email or not password:[m
+[31m-        return render_template([m
+[31m-            "jklogin.html",[m
+[31m-            error="Please enter your email and password."[m
+[31m-        )[m
+[31m-[m
+[31m-    db = None[m
+[31m-    cursor = None[m
+[31m-[m
+[31m-    try:[m
+[31m-        db = connect_db()[m
+[31m-        cursor = db.cursor()[m
+[31m-[m
+[31m-        cursor.execute("""[m
+[31m-            SELECT user_id, password_hash, role[m
+[31m-            FROM users[m
+[31m-            WHERE email = %s[m
+[31m-            LIMIT 1[m
+[31m-        """, (email,))[m
+[31m-[m
+[31m-        user = cursor.fetchone()[m
+[31m-[m
+[31m-        if not user or not check_password_hash(user[1], password):[m
+[31m-            return render_template([m
+[31m-                "jklogin.html",[m
+[31m-                error="Incorrect email or password."[m
+[31m-            )[m
+[31m-[m
+[31m-        if user[2] != "Admin":[m
+[31m-            return render_template([m
+[31m-                "jklogin.html",[m
+[31m-                error="Access denied. Admin account required."[m
+[31m-            ), 403[m
+[31m-[m
+[31m-        # Create JK session[m
+[31m-        session.clear()[m
+[31m-        session["user_id"] = user[0][m
+[31m-        session["role"] = user[2][m
+[31m-[m
+[31m-        return redirect(url_for("jkdashboard"))[m
+[31m-[m
+[31m-    except Exception:[m
+[31m-        app.logger.exception("JK login error")[m
+[31m-[m
+[31m-        return render_template([m
+[31m-            "jklogin.html",[m
+[31m-            error="Unable to process login. Please try again."[m
+[31m-        ), 500[m
+[31m-[m
+[31m-    finally:[m
+[31m-        if cursor is not None:[m
+[31m-            cursor.close()[m
+[31m-[m
+[31m-        if db is not None:[m
+[31m-            db.close()[m
+[31m-[m
+[31m-[m
+[31m-@app.route("/api/jk-login", methods=["POST"])[m
+[31m-def api_jk_login():[m
+[31m-[m
+[31m-    data = request.get_json(silent=True)[m
+[31m-[m
+[31m-    if not isinstance(data, dict):[m
+[31m-        return jsonify({[m
+[31m-            "status": "ERROR",[m
+[31m-            "message": "Invalid login data."[m
+[31m-        }), 400[m
+[31m-[m
+[31m-    email = str(data.get("email", "")).strip().lower()[m
+[31m-    password = str(data.get("password", ""))[m
+[31m-[m
+[31m-    if not email or not password:[m
+[31m-        return jsonify({[m
+[31m-            "status": "ERROR",[m
+[31m-            "message": "Please enter your email and password."[m
+[31m-        }), 400[m
+[31m-[m
+[31m-    db = None[m
+[31m-    cursor = None[m
+[31m-[m
+[31m-    try:[m
+[31m-        db = connect_db()[m
+[31m-        cursor = db.cursor()[m
+[31m-[m
+[31m-        cursor.execute("""[m
+[31m-            SELECT[m
+[31m-                user_id,[m
+[31m-                full_name,[m
+[31m-                email,[m
+[31m-                password_hash,[m
+[31m-                role[m
+[31m-            FROM users[m
+[31m-            WHERE email = %s[m
+[31m-            LIMIT 1[m
+[31m-        """, (email,))[m
+[31m-[m
+[31m-        user = cursor.fetchone()[m
+[31m-[m
+[31m-        # Check login credentials[m
+[31m-        if not user or not check_password_hash(user[3], password):[m
+[31m-            return jsonify({[m
+[31m-                "status": "ERROR",[m
+[31m-                "message": "Incorrect email or password."[m
+[31m-            }), 401[m
+[31m-[m
+[31m-        # Only Admin accounts can access JK website[m
+[31m-        if user[4] != "Admin":[m
+[31m-            return jsonify({[m
+[31m-                "status": "ERROR",[m
+[31m-                "message": "Access denied. This login is for JK personnel only."[m
+[31m-            }), 403[m
+[31m-[m
+[31m-        # Create Admin session[m
+[31m-        session.clear()[m
+[31m-        session["user_id"] = user[0][m
+[31m-        session["role"] = user[4][m
+[31m-[m
+[31m-        return jsonify({[m
+[31m-            "status": "SUCCESS",[m
+[31m-            "message": "JK login successful!",[m
+[31m-            "user": {[m
+[31m-                "user_id": user[0],[m
+[31m-                "name": user[1],[m
+[31m-                "email": user[2],[m
+[31m-                "role": user[4][m
+[31m-            }[m
+[31m-        }), 200[m
+[31m-[m
+[31m-    except Exception:[m
+[31m-        app.logger.exception("JK login error.")[m
+[31m-[m
+[31m-        return jsonify({[m
+[31m-            "status": "ERROR",[m
+[31m-            "message": "Unable to connect to the database."[m
+[31m-        }), 500[m
+[31m-[m
+[31m-    finally:[m
+[31m-        if cursor is not None:[m
+[31m-            cursor.close()[m
+[31m-[m
+[31m-        if db is not None:[m
+[31m-            db.close()[m
+[31m-[m
+[31m-@app.route("/jkdashboard")[m
+[31m-@admin_required[m
+[32m+[m[32m@app.route("/")[m
+ def jkdashboard():[m
+     db = connect_db()[m
+     cursor = db.cursor()[m
+[36m@@ -347,7 +174,6 @@[m [mdef enforcement():[m
+ [m
+ [m
+ @app.route("/violations")[m
+[31m-@admin_required[m
+ def violations():[m
+ [m
+     db = connect_db()[m
+[36m@@ -440,7 +266,6 @@[m [mdef remove_violation():[m
+     return redirect(url_for("violations"))[m
+ [m
+ @app.route("/grace-periods")[m
+[31m-@admin_required[m
+ def grace_periods_page():[m
+ [m
+     db = connect_db()[m
+[36m@@ -577,7 +402,6 @@[m [mdef mark_clamped(violation_id):[m
+     return redirect(url_for("clamping_management"))[m
+ [m
+ @app.route("/clamping")[m
+[31m-@admin_required[m
+ def clamping_management():[m
+     db = connect_db()[m
+     cursor = db.cursor(dictionary=True)[m
+[36m@@ -706,7 +530,6 @@[m [mdef mark_released(violation_id):[m
+ [m
+ [m
+ @app.route("/occupancy")[m
+[31m-@admin_required[m
+ def occupancy_dashboard():[m
+ [m
+     db = None[m
+[36m@@ -1126,7 +949,8 @@[m [mdef get_synthetic_ocr_records():[m
+ [m
+ @app.route("/campus-map")[m
+ def campus_map_page():[m
+[31m-    return render_template("campus_map.html")[m
+[32m+[m[32m    is_visitor = (request.args.get("mode") == "Student") or ("user_id" not in session)[m
+[32m+[m[32m    return render_template("campus_map.html", is_visitor=is_visitor)[m
+ [m
+ @app.route("/api/campus-map")[m
+ def api_campus_map():[m
+[36m@@ -1137,7 +961,34 @@[m [mdef api_toggle_slot(slot_id):[m
+     toggle_or_update_slot(slot_id)[m
+     return jsonify({"status": "updated", "slot_id": slot_id})[m
+ [m
+[32m+[m[32m@app.route("/api/violation-status")[m
+[32m+[m[32mdef api_violation_status():[m
+[32m+[m[32m    plate = request.args.get("plate", "").strip().upper()[m
+[32m+[m[32m    if not plate:[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "has_unpaid_violation": False,[m
+[32m+[m[32m            "unpaid_count": 0[m
+[32m+[m[32m        })[m
+[32m+[m
+[32m+[m[32m    db = connect_db()[m
+[32m+[m[32m    cursor = db.cursor(dictionary=True)[m
+[32m+[m[32m    cursor.execute("""[m
+[32m+[m[32m        SELECT COUNT(*) AS unpaid_count,[m
+[32m+[m[32m               COALESCE(SUM(fine_amount), 0) AS total_fine[m
+[32m+[m[32m        FROM parking_violations[m
+[32m+[m[32m        WHERE UPPER(plate_number) = %s[m
+[32m+[m[32m          AND violation_status IN ('Pending', 'Clamped')[m
+[32m+[m[32m    """, (plate,))[m
+[32m+[m[32m    row = cursor.fetchone()[m
+[32m+[m[32m    cursor.close()[m
+[32m+[m[32m    db.close()[m
+ [m
+[32m+[m[32m    unpaid_count = int(row["unpaid_count"] or 0)[m
+[32m+[m[32m    return jsonify({[m
+[32m+[m[32m        "has_unpaid_violation": unpaid_count > 0,[m
+[32m+[m[32m        "unpaid_count": unpaid_count,[m
+[32m+[m[32m        "total_fine": float(row["total_fine"] or 0)[m
+[32m+[m[32m    })[m
+ [m
+ @app.route("/api/register", methods=["POST"])[m
+ def api_register():[m
+[36m@@ -1294,23 +1145,21 @@[m [mdef api_login():[m
+ [m
+         user = cursor.fetchone()[m
+ [m
+[32m+[m[32m        print("LOGIN EMAIL FOUND:", user is not None)[m
+[32m+[m
+[32m+[m[32m        if user:[m
+[32m+[m[32m            print("PASSWORD MATCH:", check_password_hash(user[3], password))[m
+[32m+[m
+         if not user or not check_password_hash(user[3], password):[m
+[32m+[m
+             return jsonify({[m
+                 "status": "ERROR",[m
+                 "message": "Incorrect email or password. Please try again."[m
+             }), 401[m
+ [m
+[31m-        # Admin accounts must use the separate JK login[m
+[31m-        if user[4] == "Admin":[m
+[31m-            return jsonify({[m
+[31m-                "status": "ERROR",[m
+[31m-                "message": "Please use the JK website login."[m
+[31m-            }), 403[m
+[31m-[m
+[31m-        # Create normal Student/Staff session[m
+[32m+[m[32m        # Store logged-in user in Flask session[m
+         session.clear()[m
+         session["user_id"] = user[0][m
+[31m-        session["role"] = user[4][m
+ [m
+         return jsonify({[m
+             "status": "SUCCESS",[m
+[36m@@ -1327,7 +1176,7 @@[m [mdef api_login():[m
+         }), 200[m
+ [m
+     except Exception:[m
+[31m-        app.logger.exception("Normal login error.")[m
+[32m+[m[32m        app.logger.exception("Login error.")[m
+ [m
+         return jsonify({[m
+             "status": "ERROR",[m
+[36m@@ -1342,6 +1191,7 @@[m [mdef api_login():[m
+             db.close()[m
+ [m
+ [m
+[32m+[m
+ @app.route("/api/profile", methods=["GET"])[m
+ def api_profile():[m
+ [m
+[36m@@ -1466,7 +1316,10 @@[m [mdef get_my_vehicle():[m
+ [m
+ @app.route("/api/register-vehicle", methods=["POST"])[m
+ def register_vehicle():[m
+[31m-    if "user_id" not in session:[m
+[32m+[m[32m    data = request.get_json() or {}[m
+[32m+[m[32m    user_id = session.get("user_id") or data.get("user_id")[m
+[32m+[m
+[32m+[m[32m    if not user_id:[m
+         return jsonify({[m
+             "status": "ERROR",[m
+             "message": "Please log in first."[m
+[36m@@ -1518,7 +1371,7 @@[m [mdef register_vehicle():[m
+             )[m
+             VALUES (%s, %s, %s, %s, %s, %s)[m
+         """, ([m
+[31m-            session["user_id"],[m
+[32m+[m[32m            user_id,[m
+             plate,[m
+             vehicle_type or None,[m
+             vehicle_brand or None,[m
+[36m@@ -1550,6 +1403,134 @@[m [mdef register_vehicle():[m
+         if db:[m
+             db.close()[m
+ [m
+[32m+[m[32m@app.route("/api/my-vehicles", methods=["GET"])[m
+[32m+[m[32mdef get_my_vehicles():[m
+[32m+[m[32m    user_id = session.get("user_id") or request.args.get("user_id")[m
+[32m+[m
+[32m+[m[32m    if not user_id:[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "ERROR",[m
+[32m+[m[32m            "message": "Please log in first."[m
+[32m+[m[32m        }), 401[m
+[32m+[m
+[32m+[m[32m    db = None[m
+[32m+[m[32m    cursor = None[m
+[32m+[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        db = connect_db()[m
+[32m+[m[32m        cursor = db.cursor(dictionary=True)[m
+[32m+[m
+[32m+[m[32m        cursor.execute("""[m
+[32m+[m[32m            SELECT[m
+[32m+[m[32m                vehicle_id,[m
+[32m+[m[32m                plate_number,[m
+[32m+[m[32m                vehicle_type,[m
+[32m+[m[32m                vehicle_brand,[m
+[32m+[m[32m                vehicle_model,[m
+[32m+[m[32m                vehicle_color[m
+[32m+[m[32m            FROM vehicles[m
+[32m+[m[32m            WHERE user_id = %s[m
+[32m+[m[32m            ORDER BY vehicle_id DESC[m
+[32m+[m[32m        """, (user_id,))[m
+[32m+[m
+[32m+[m[32m        vehicles = cursor.fetchall()[m
+[32m+[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "SUCCESS",[m
+[32m+[m[32m            "vehicles": vehicles[m
+[32m+[m[32m        }), 200[m
+[32m+[m
+[32m+[m[32m    except Exception as e:[m
+[32m+[m[32m        print("Get vehicles error:", e)[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "ERROR",[m
+[32m+[m[32m            "message": "Unable to retrieve vehicles."[m
+[32m+[m[32m        }), 500[m
+[32m+[m
+[32m+[m[32m    finally:[m
+[32m+[m[32m        if cursor:[m
+[32m+[m[32m            cursor.close()[m
+[32m+[m[32m        if db:[m
+[32m+[m[32m            db.close()[m
+[32m+[m
+[32m+[m
+[32m+[m[32m@app.route("/api/update-vehicle/<int:vehicle_id>", methods=["PUT"])[m
+[32m+[m[32mdef update_vehicle(vehicle_id):[m
+[32m+[m[32m    data = request.get_json() or {}[m
+[32m+[m[32m    user_id = session.get("user_id") or data.get("user_id")[m
+[32m+[m
+[32m+[m[32m    if not user_id:[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "ERROR",[m
+[32m+[m[32m            "message": "Please log in first."[m
+[32m+[m[32m        }), 401[m
+[32m+[m
+[32m+[m[32m    plate = str(data.get("plate_number", "")).strip().upper()[m
+[32m+[m[32m    vehicle_type = str(data.get("vehicle_type", "")).strip()[m
+[32m+[m[32m    vehicle_brand = str(data.get("vehicle_brand", "")).strip()[m
+[32m+[m[32m    vehicle_model = str(data.get("vehicle_model", "")).strip()[m
+[32m+[m[32m    vehicle_color = str(data.get("vehicle_color", "")).strip()[m
+[32m+[m
+[32m+[m[32m    if not plate:[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "ERROR",[m
+[32m+[m[32m            "message": "Vehicle plate number is required."[m
+[32m+[m[32m        }), 400[m
+[32m+[m
+[32m+[m[32m    db = None[m
+[32m+[m[32m    cursor = None[m
+[32m+[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        db = connect_db()[m
+[32m+[m[32m        cursor = db.cursor()[m
+[32m+[m
+[32m+[m[32m        cursor.execute("""[m
+[32m+[m[32m            UPDATE vehicles[m
+[32m+[m[32m            SET plate_number = %s,[m
+[32m+[m[32m                vehicle_type = %s,[m
+[32m+[m[32m                vehicle_brand = %s,[m
+[32m+[m[32m                vehicle_model = %s,[m
+[32m+[m[32m                vehicle_color = %s[m
+[32m+[m[32m            WHERE vehicle_id = %s AND user_id = %s[m
+[32m+[m[32m        """, ([m
+[32m+[m[32m            plate,[m
+[32m+[m[32m            vehicle_type or None,[m
+[32m+[m[32m            vehicle_brand or None,[m
+[32m+[m[32m            vehicle_model or None,[m
+[32m+[m[32m            vehicle_color or None,[m
+[32m+[m[32m            vehicle_id,[m
+[32m+[m[32m            user_id[m
+[32m+[m[32m        ))[m
+[32m+[m
+[32m+[m[32m        if cursor.rowcount == 0:[m
+[32m+[m[32m            db.rollback()[m
+[32m+[m[32m            return jsonify({[m
+[32m+[m[32m                "status": "ERROR",[m
+[32m+[m[32m                "message": "Vehicle not found or no changes made."[m
+[32m+[m[32m            }), 404[m
+[32m+[m
+[32m+[m[32m        db.commit()[m
+[32m+[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "SUCCESS",[m
+[32m+[m[32m            "message": "Vehicle updated successfully!"[m
+[32m+[m[32m        }), 200[m
+[32m+[m
+[32m+[m[32m    except Exception as e:[m
+[32m+[m[32m        if db:[m
+[32m+[m[32m            db.rollback()[m
+[32m+[m[32m        print("Update vehicle error:", e)[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "ERROR",[m
+[32m+[m[32m            "message": "Unable to update vehicle."[m
+[32m+[m[32m        }), 500[m
+[32m+[m
+[32m+[m[32m    finally:[m
+[32m+[m[32m        if cursor:[m
+[32m+[m[32m            cursor.close()[m
+[32m+[m[32m        if db:[m
+[32m+[m[32m            db.close()[m
+[32m+[m
+ @app.route("/notifications")[m
+ def notifications_page():[m
+     if "user_id" not in session:[m
+[36m@@ -1690,7 +1671,6 @@[m [mdef jk_create_payment():[m
+ [m
+ @app.route("/cctv")[m
+ @app.route("/cctv/recordings")[m
+[31m-@admin_required[m
+ def cctv_dashboard():[m
+     db = None[m
+     cursor = None[m
+[36m@@ -1931,6 +1911,139 @@[m [mdef play_cctv_recording(recording_id):[m
+         if db is not None:[m
+             db.close()[m
+ [m
+[32m+[m[32m@app.route("/api/jk/violation-alerts", methods=["GET"])[m
+[32m+[m[32mdef jk_violation_alerts():[m
+[32m+[m
+[32m+[m[32m    db = connect_db()[m
+[32m+[m[32m    cursor = db.cursor(dictionary=True)[m
+[32m+[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        cursor.execute("""[m
+[32m+[m[32m            SELECT[m
+[32m+[m[32m                violation_id,[m
+[32m+[m[32m                plate_number,[m
+[32m+[m[32m                user_role,[m
+[32m+[m[32m                parking_zone,[m
+[32m+[m[32m                violation_type,[m
+[32m+[m[32m                violation_time[m
+[32m+[m[32m            FROM parking_violations[m
+[32m+[m[32m            WHERE violation_status = 'Pending'[m
+[32m+[m[32m            ORDER BY violation_time DESC[m
+[32m+[m[32m        """)[m
+[32m+[m
+[32m+[m[32m        alerts = cursor.fetchall()[m
+[32m+[m
+[32m+[m[32m        # Convert datetime values into JSON-compatible strings[m
+[32m+[m[32m        for alert in alerts:[m
+[32m+[m[32m            if alert["violation_time"]:[m
+[32m+[m[32m                alert["violation_time"] = alert["violation_time"].strftime([m
+[32m+[m[32m                    "%Y-%m-%d %H:%M:%S"[m
+[32m+[m[32m                )[m
+[32m+[m
+[32m+[m[32m        return jsonify({"alerts": alerts})[m
+[32m+[m
+[32m+[m[32m    except Exception as e:[m
+[32m+[m[32m        print("JK violation alerts error:", e)[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "alerts": [],[m
+[32m+[m[32m            "error": "Unable to retrieve violation alerts"[m
+[32m+[m[32m        }), 500[m
+[32m+[m
+[32m+[m[32m    finally:[m
+[32m+[m[32m        cursor.close()[m
+[32m+[m[32m        db.close()[m
+[32m+[m
+[32m+[m[32m@app.route("/jk-logout", methods=["POST"])[m
+[32m+[m[32m@admin_required[m
+[32m+[m[32mdef jk_logout():[m
+[32m+[m[32m    session.clear()[m
+[32m+[m[32m    return redirect(url_for("jklogin"))[m
+[32m+[m
+[32m+[m[32m# ============================================================[m
+[32m+[m[32m# MOBILE APP PAYMENT & VIOLATION HISTORY APIs[m
+[32m+[m[32m# ============================================================[m
+[32m+[m
+[32m+[m[32m@app.route("/api/violations")[m
+[32m+[m[32mdef api_violations():[m
+[32m+[m[32m    plate = request.args.get("plate", "").strip().upper()[m
+[32m+[m[32m    if not plate:[m
+[32m+[m[32m        return jsonify({"violations": []})[m
+[32m+[m
+[32m+[m[32m    db = connect_db()[m
+[32m+[m[32m    cursor = db.cursor(dictionary=True)[m
+[32m+[m[32m    cursor.execute("""[m
+[32m+[m[32m        SELECT violation_id, plate_number, parking_zone,[m
+[32m+[m[32m               violation_type, violation_status, fine_amount, violation_time[m
+[32m+[m[32m        FROM parking_violations[m
+[32m+[m[32m        WHERE UPPER(plate_
