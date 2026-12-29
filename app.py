@@ -1129,7 +1129,12 @@ def get_synthetic_ocr_records():
 
 @app.route("/campus-map")
 def campus_map_page():
-    return render_template("campus_map.html")
+    mode = request.args.get("mode", "").strip()
+    if mode in ("Student", "Staff"):
+        user_role = mode
+    else:
+        user_role = "All"  # Untuk JK / admin yang buka dari jkdashboard
+    return render_template("campus_map.html", user_role=user_role)
 
 @app.route("/api/campus-map")
 def api_campus_map():
@@ -1719,6 +1724,133 @@ def notifications_page():
 
     return redirect("/frontend/notifications.html")
 
+@app.route("/api/notifications", methods=["GET"])
+def api_notifications():
+    if "user_id" not in session:
+        return jsonify([]), 401
+
+    db = None
+    cursor = None
+    notifications = []
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        # 1. Grace Period aktif (amaran 10 minit) untuk kenderaan user yang login
+        cursor.execute("""
+            SELECT gp.plate_number, gp.parking_zone, gp.start_time
+            FROM grace_periods gp
+            JOIN vehicles car
+                ON UPPER(car.plate_number) = UPPER(gp.plate_number)
+            WHERE car.user_id = %s
+            ORDER BY gp.start_time DESC
+        """, (session["user_id"],))
+
+        for row in cursor.fetchall():
+            elapsed = datetime.now() - row["start_time"]
+            remaining_sec = max(0, int((timedelta(minutes=10) - elapsed).total_seconds()))
+            mins, secs = remaining_sec // 60, remaining_sec % 60
+
+            notifications.append({
+                "type": "violation",
+                "icon": "⚠️",
+                "title": f"10-Minute Grace Period Warning ({row['plate_number']})",
+                "message": (
+                    f"Unauthorised parking detected at {row['parking_zone']}. "
+                    f"Please move your vehicle within {mins:02d}:{secs:02d} to avoid clamping."
+                ),
+                "status": "Action Required",
+                "statusStyle": "warning-status",
+                "style": "warning-card",
+                "trigger": "Grace Period Monitor",
+                "createdAt": row["start_time"].isoformat()
+            })
+
+        # 2. Rekod Violations & Payments untuk kenderaan user yang login
+        cursor.execute("""
+            SELECT
+                v.violation_id,
+                v.plate_number,
+                v.parking_zone,
+                v.violation_type,
+                v.violation_status,
+                v.fine_amount,
+                v.violation_time,
+                v.released_at,
+                EXISTS (
+                    SELECT 1
+                    FROM fine_payments fp
+                    WHERE fp.violation_id = v.violation_id
+                      AND fp.payment_status = 'Paid'
+                ) AS is_paid
+            FROM parking_violations v
+            JOIN vehicles car
+                ON UPPER(car.plate_number) = UPPER(v.plate_number)
+            WHERE car.user_id = %s
+            ORDER BY v.violation_time DESC
+        """, (session["user_id"],))
+
+        for v in cursor.fetchall():
+            is_paid = bool(v["is_paid"])
+            fine_amt = float(v["fine_amount"] or 0)
+            v_time = v["released_at"] if (v["violation_status"] == "Released" and v["released_at"]) else v["violation_time"]
+
+            if v["violation_status"] == "Released" or is_paid:
+                # Sudah dibayar / selesai -> tab Resolved
+                notifications.append({
+                    "type": "resolved",
+                    "icon": "✅",
+                    "title": f"Violation Resolved ({v['plate_number']})",
+                    "message": f"Your parking violation at {v['parking_zone']} has been resolved.",
+                    "status": "Resolved",
+                    "statusStyle": "resolved-status",
+                    "style": "resolved-card",
+                    "trigger": "Payment / Release Confirmed",
+                    "createdAt": v_time.isoformat() if v_time else ""
+                })
+            elif v["violation_status"] == "Clamped":
+                # Sudah dikunci & belum bayar -> tab Payments (ada link ke /payment)
+                notifications.append({
+                    "type": "payment",
+                    "icon": "💳",
+                    "title": f"Fine Payment Required ({v['plate_number']})",
+                    "message": (
+                        f"Your vehicle was clamped at {v['parking_zone']}. "
+                        f"Outstanding fine: RM {fine_amt:.2f}."
+                    ),
+                    "status": "Unpaid",
+                    "statusStyle": "danger-status",
+                    "style": "danger-card",
+                    "trigger": "Clamping Enforcement",
+                    "createdAt": v_time.isoformat() if v_time else "",
+                    "link": "/payment"
+                })
+            else:
+                # Status Pending (lebih 10 minit, belum clamp) -> tab Violations
+                notifications.append({
+                    "type": "violation",
+                    "icon": "🚨",
+                    "title": f"Parking Violation Recorded ({v['plate_number']})",
+                    "message": f"{v['violation_type']} at {v['parking_zone']}. Status: {v['violation_status']}.",
+                    "status": "Pending",
+                    "statusStyle": "danger-status",
+                    "style": "danger-card",
+                    "trigger": "Automated Enforcement",
+                    "createdAt": v_time.isoformat() if v_time else ""
+                })
+
+        return jsonify(notifications), 200
+
+    except Exception:
+        app.logger.exception("Notifications API error.")
+        return jsonify([]), 500
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if db is not None:
+            db.close()
 
 @app.route("/profile")
 def profile_page():
@@ -2216,6 +2348,99 @@ def jk_violation_alerts():
         cursor.close()
         db.close()
 
+@app.route("/api/violation-stats")
+def violation_stats():
+    db = connect_db()
+    cursor = db.cursor()
+
+    try:
+        cursor.execute("""
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN violation_status = 'Pending' THEN 1 ELSE 0 END) AS pending,
+                SUM(CASE WHEN violation_status = 'Clamped' THEN 1 ELSE 0 END) AS clamped,
+                SUM(CASE WHEN violation_status = 'Released' THEN 1 ELSE 0 END) AS released
+            FROM parking_violations
+        """)
+
+        result = cursor.fetchone()
+
+        return jsonify({
+            "total": result[0] or 0,
+            "pending": result[1] or 0,
+            "clamped": result[2] or 0,
+            "released": result[3] or 0
+        })
+
+    finally:
+        cursor.close()
+        db.close()
+
+@app.route("/api/violations-data")
+@admin_required
+def get_violations_data():
+
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT
+                v.violation_id,
+                v.plate_number,
+                v.user_role,
+                v.parking_zone,
+                v.violation_type,
+                v.violation_time,
+                v.violation_status,
+                v.fine_amount,
+                v.clamped_at,
+                v.released_at,
+
+                COALESCE((
+                    SELECT SUM(vp.points)
+                    FROM violation_penalties vp
+                    WHERE vp.violation_id = v.violation_id
+                ), 0) AS demerit_points,
+
+                CASE
+                    WHEN EXISTS (
+                        SELECT 1
+                        FROM fine_payments fp
+                        WHERE fp.violation_id = v.violation_id
+                        AND fp.payment_status = 'Paid'
+                    )
+                    THEN 'Paid'
+                    ELSE 'Unpaid'
+                END AS payment_status
+
+            FROM parking_violations v
+            ORDER BY v.violation_time DESC
+        """)
+
+        records = cursor.fetchall()
+
+        return jsonify({
+            "violations": records,
+            "total": len(records),
+            "pending": sum(
+                1 for v in records
+                if v["violation_status"] == "Pending"
+            ),
+            "clamped": sum(
+                1 for v in records
+                if v["violation_status"] == "Clamped"
+            ),
+            "released": sum(
+                1 for v in records
+                if v["violation_status"] == "Released"
+            )
+        })
+
+    finally:
+        cursor.close()
+        db.close()
+        
 @app.route("/jk-logout", methods=["POST"])
 @admin_required
 def jk_logout():

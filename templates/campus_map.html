@@ -192,12 +192,11 @@
             color: white;
             font-weight: 700;
             text-align: center;
-            cursor: pointer;
+            cursor: default;
             border: none;
             box-shadow: 0 3px 8px rgba(0,0,0,0.1);
             transition: transform 0.15s ease, opacity 0.2s;
         }
-        .bay-item:hover { transform: translateY(-2px); opacity: 0.92; }
         .bay-Available { background: #16a34a; } /* GREEN */
         .bay-Occupied { background: #dc2626; }  /* RED */
 
@@ -272,7 +271,7 @@
                 <!-- Real-time parking bays rendered here -->
             </div>
             <p style="font-size: 11px; color: #64748b; text-align: center; margin-top: 14px;">
-                Click any bay to simulate real-time vehicle detection (Green/Red)
+                Status is synced automatically from the database
             </p>
         </div>
 
@@ -300,7 +299,7 @@
     <div id="usm-map"></div>
 
     <script>
-        const IS_VISITOR = {{ is_visitor | tojson }};
+        const USER_ROLE = {{ user_role | tojson }};
         // Center on USM Main Campus, Penang
         const map = L.map('usm-map', { zoomControl: false }).setView([5.3556, 100.3020], 17);
         L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -393,12 +392,12 @@
 
             const grid = document.getElementById('sb-bays-grid');
             grid.innerHTML = info.slots.map(slot => `
-                <button class="bay-item bay-${slot.status}" onclick="toggleSlot('${slot.slot_id}')">
+                <div class="bay-item bay-${slot.status}">
                     <div style="font-size:15px;">${slot.slot_id}</div>
                     <div style="font-size:11px; font-weight:normal; margin-top:4px; opacity:0.95;">
                         ${slot.status === 'Available' ? 'GREEN • Available' : 'RED • Occupied'}
                     </div>
-                </button>
+                </div>
             `).join('');
         }
 
@@ -410,9 +409,9 @@
             let totalOcc = 0;
 
             for (const [locationName, info] of Object.entries(latestZonesData)) {
-                // if (IS_VISITOR && info.role !== 'Student') {
-                    // continue;
-                //}
+                if (USER_ROLE !== 'All' && info.role !== USER_ROLE) {
+                    continue;
+                }
                 totalAvail += info.available;
                 totalOcc += info.occupied;
 
@@ -440,10 +439,10 @@
             }
         }
 
-        async function toggleSlot(slotId) {
-            await fetch(`/api/campus-map/toggle/${slotId}`, { method: 'POST' });
-            await updateCampusMap();
-        }
+        //async function toggleSlot(slotId) {
+            //await fetch(`/api/campus-map/toggle/${slotId}`, { method: 'POST' });
+            //await updateCampusMap();
+        //}
 
         updateCampusMap();
         setInterval(updateCampusMap, 3000); // Auto-refresh every 3 seconds

@@ -1,6 +1,6 @@
 from werkzeug.security import generate_password_hash
 
-password = "admin1234"
+password = "ahmad1234"
 
 hashed_password = generate_password_hash(password)
 

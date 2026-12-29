@@ -1,6 +1,6 @@
 from main import enforce_parking
 
-def record_demo_violation(
+def record_violation(
     plate_number,
     user_role,
     parking_zone,

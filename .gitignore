@@ -25,4 +25,5 @@ __pycache__/
 .env
 
 __pycache__/
-*.py[cod]
+*.py[cod]recordings/pending_upload/ 
+recordings/pending_upload/ 

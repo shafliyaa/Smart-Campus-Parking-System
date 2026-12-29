@@ -15,7 +15,7 @@ from computer_vision.live_text_database import (
 
 from vehicle_database import find_registered_vehicle
 
-from enforcement.cv_integration import record_demo_violation
+from enforcement.cv_integration import record_violation
 from main import monitor_grace_period
 
 from parking_map_module import (
@@ -736,7 +736,7 @@ def run_live_camera(camera_index=0):
 
                                         else:
 
-                                            enforcement_status = record_demo_violation(
+                                            enforcement_status = record_violation(
                                                 plate_candidate,
                                                 vehicle["role"],
                                                 camera_zone_role,

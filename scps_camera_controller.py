@@ -10,6 +10,7 @@ from cctv.movement_database import (
 )
 from computer_vision.live_text_ocr import recognize_camera_text
 from computer_vision.vehicle_detection import detect_vehicles
+from computer_vision.plate_detection import detect_number_plates
 
 from computer_vision.live_vehicle_database import (
     save_live_vehicle_counts
@@ -23,6 +24,8 @@ from main import (
     monitor_grace_period
 )
 from vehicle_database import find_registered_vehicle
+
+from main import enforce_parking, monitor_grace_period
 
 from parking_map_module import (
     get_zone_by_camera,
@@ -808,15 +811,8 @@ def run_live_camera(camera_index=0):
                         x1 = max(0, int(bbox["x1"]))
                         y1 = max(0, int(bbox["y1"]))
 
-                        x2 = min(
-                            frame.shape[1],
-                            int(bbox["x2"])
-                        )
-
-                        y2 = min(
-                            frame.shape[0],
-                            int(bbox["y2"])
-                        )
+                        x2 = min(frame.shape[1], int(bbox["x2"]))
+                        y2 = min(frame.shape[0], int(bbox["y2"]))
 
                         vehicle_crop = frame[y1:y2, x1:x2]
 
@@ -824,18 +820,35 @@ def run_live_camera(camera_index=0):
                             continue
 
                         # ----------------------------------
-                        # OCR
+                        # NUMBER PLATE DETECTION
                         # ----------------------------------
 
                         try:
 
-                            text_results = recognize_camera_text(
-                                vehicle_crop
-                            )
+                            plate_detections = detect_number_plates(vehicle_crop)
+
+                            if not plate_detections:
+                                continue
+
+                            # ----------------------------------
+                            # OCR ON DETECTED PLATE CROPS
+                            # ----------------------------------
+
+                            text_results = []
+
+                            for plate_detection in plate_detections:
+
+                                plate_crop = plate_detection["crop"]
+
+                                plate_text_results = recognize_camera_text(
+                                    plate_crop
+                                )
+
+                                text_results.extend(plate_text_results)
 
                         except Exception as error:
 
-                            print("OCR failed:", error)
+                            print("Plate detection / OCR failed:", error)
                             continue
 
                         for text_result in text_results:

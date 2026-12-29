@@ -15,7 +15,6 @@
     <!-- Sidebar -->
     <aside class="sidebar">
         <div class="sidebar-brand">
-            <div class="brand-icon">🚘</div>
             <h2>SMART CAMPUS<br>PARKING SYSTEM</h2>
             <p>Jabatan Keselamatan</p>
         </div>
@@ -76,7 +75,7 @@
                     <span>Total Violations</span>
                     <span class="stat-icon">▤</span>
                 </div>
-                <h2>{{ total_violations }}</h2>
+                <h2 id="totalViolations">{{ total_violations }}</h2>
                 <p>Recorded violations</p>
             </div>
 
@@ -85,7 +84,7 @@
                     <span>Pending</span>
                     <span class="stat-icon">◷</span>
                 </div>
-                <h2>{{ pending_count }}</h2>
+                <h2 id="pendingCount">{{ pending_count }}</h2>
                 <p>Awaiting clamping</p>
             </div>
 
@@ -94,7 +93,7 @@
                     <span>Clamped</span>
                     <span class="stat-icon">🔒</span>
                 </div>
-                <h2>{{ clamped_count }}</h2>
+                <h2 id="clampedCount">{{ clamped_count }}</h2>
                 <p>Currently clamped</p>
             </div>
 
@@ -103,7 +102,7 @@
                     <span>Released</span>
                     <span class="stat-icon">✓</span>
                 </div>
-                <h2>{{ released_count }}</h2>
+                <h2 id="releasedCount">{{ released_count }}</h2>
                 <p>Vehicles released</p>
             </div>
 
@@ -171,7 +170,7 @@
                         </tr>
                     </thead>
 
-                    <tbody>
+                    <tbody id="violationTableBody">
 
                         {% for violation in violations %}
                         <tr class="violation-row">
@@ -380,6 +379,142 @@
         document.getElementById("detailsContent").innerHTML = content;
         document.getElementById("detailsModal").style.display = "flex";
     }
+
+    async function updateViolationRecords() {
+        try {
+            const response = await fetch("/api/violations-data");
+
+            if (!response.ok) {
+                throw new Error("Unable to retrieve violation records");
+            }
+
+            const data = await response.json();
+
+            // Update summary cards
+            document.getElementById("totalViolations").textContent = data.total;
+            document.getElementById("pendingCount").textContent = data.pending;
+            document.getElementById("clampedCount").textContent = data.clamped;
+            document.getElementById("releasedCount").textContent = data.released;
+
+            // Update table rows
+            const tbody = document.getElementById("violationTableBody");
+
+            let rows = "";
+
+            data.violations.forEach(v => {
+                const plate = v.plate_number ?? "";
+                const role = v.user_role ?? "";
+                const zone = v.parking_zone ?? "";
+                const type = v.violation_type ?? "";
+                const time = v.violation_time ?? "";
+                const fine = Number(v.fine_amount || 0).toFixed(2);
+                const points = Number(v.demerit_points || 0);
+                const payment = v.payment_status ?? "Unpaid";
+                const status = v.violation_status ?? "Pending";
+
+                rows += `
+                    <tr class="violation-row">
+                        <td>#${escapeHTML(v.violation_id)}</td>
+
+                        <td class="plate-cell">
+                            ${escapeHTML(plate)}
+                        </td>
+
+                        <td>${escapeHTML(role)}</td>
+                        <td>${escapeHTML(zone)}</td>
+                        <td>${escapeHTML(type)}</td>
+                        <td>${escapeHTML(time)}</td>
+
+                        <td class="fine-cell">
+                            RM ${fine}
+                        </td>
+
+                        <td>
+                            ${role === "Student"
+                                ? points + " points"
+                                : "—"}
+                        </td>
+
+                        <td>
+                            <span class="payment-badge ${
+                                payment === "Paid"
+                                    ? "paid-status"
+                                    : "unpaid-status"
+                            }">
+                                ${escapeHTML(payment)}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="violation-status status-${escapeHTML(status.toLowerCase())}">
+                                ${escapeHTML(status)}
+                            </span>
+                        </td>
+
+                        <td>
+                            <button
+                                type="button"
+                                class="view-details-btn"
+                                onclick="viewDetails(this)"
+                                data-id="${escapeHTML(v.violation_id)}"
+                                data-plate="${escapeHTML(plate)}"
+                                data-role="${escapeHTML(role)}"
+                                data-zone="${escapeHTML(zone)}"
+                                data-type="${escapeHTML(type)}"
+                                data-time="${escapeHTML(time)}"
+                                data-fine="${fine}"
+                                data-payment="${escapeHTML(payment)}"
+                                data-points="${points}"
+                                data-clamped="${escapeHTML(v.clamped_at || 'Not clamped')}"
+                                data-released="${escapeHTML(v.released_at || 'Not released')}"
+                                data-status="${escapeHTML(status)}">
+                                View Details
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            if (data.violations.length === 0) {
+                rows = `
+                    <tr class="empty-row">
+                        <td colspan="11">
+                            <div class="empty-records">
+                                <span>▤</span>
+                                <strong>No violation records found</strong>
+                                <p>There are currently no recorded parking violations.</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
+
+            rows += `
+                <tr id="noSearchResults" style="display:none;">
+                    <td colspan="11">
+                        <div class="empty-records">
+                            <strong>No matching records</strong>
+                            <p>Try another plate number or status filter.</p>
+                        </div>
+                    </td>
+                </tr>
+            `;
+
+            tbody.innerHTML = rows;
+
+            // Preserve the current search and status filters
+            filterViolations();
+
+        } catch (error) {
+            console.error("Automatic violation update failed:", error);
+        }
+    }
+
+    // Load the latest records immediately
+    updateViolationRecords();
+
+    // Refresh every 5 seconds
+    setInterval(updateViolationRecords, 5000);
 
     function closeDetails() {
         document.getElementById("detailsModal").style.display = "none";

@@ -62,7 +62,9 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _openCampusMap() async {
-    final uri = Uri.parse('$_baseUrl/campus-map');
+    final role = (widget.user['role'] ?? 'Student').toString().trim();
+    final mode = Uri.encodeComponent(role);
+    final uri = Uri.parse('$_baseUrl/campus-map?mode=$mode');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
@@ -427,9 +429,11 @@ class _DashboardPageState extends State<DashboardPage> {
               const SizedBox(height: 22),
 
               // PARKING ZONES
-              const Text(
-                'Parking Zones',
-                style: TextStyle(
+              Text(
+                role.toLowerCase() == 'staff'
+                    ? 'Staff Parking Zone'
+                    : 'Student Parking Zone',
+                style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
                   color: ScpsColors.nightBordeaux,
@@ -437,6 +441,7 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
               const SizedBox(height: 12),
 
+              if (role.toLowerCase() == 'student')
               _ZoneCard(
                 emoji: '🎓',
                 badgeText: 'Student',
@@ -448,22 +453,20 @@ class _DashboardPageState extends State<DashboardPage> {
                 occupied: studentOccupied,
                 progressColor: ScpsColors.burntRose,
                 onTapMap: _openCampusMap,
-              ),
-
-              const SizedBox(height: 12),
-
-              _ZoneCard(
-                emoji: '🏢',
-                badgeText: 'Staff Only',
-                badgeBg: ScpsColors.powderBlush,
-                badgeTextColor: ScpsColors.nightBordeaux,
-                title: 'Staff Parking',
-                total: staffTotal,
-                available: staffAvailable,
-                occupied: staffOccupied,
-                progressColor: ScpsColors.dustyMauve,
-                onTapMap: _openCampusMap,
-              ),
+              )
+              else if (role.toLowerCase() == 'staff')
+                _ZoneCard(
+                  emoji: '🏢',
+                  badgeText: 'Staff Only',
+                  badgeBg: ScpsColors.powderBlush,
+                  badgeTextColor: ScpsColors.nightBordeaux,
+                  title: 'Staff Parking',
+                  total: staffTotal,
+                  available: staffAvailable,
+                  occupied: staffOccupied,
+                  progressColor: ScpsColors.dustyMauve,
+                  onTapMap: _openCampusMap,
+                ),
 
               const SizedBox(height: 24),
 
