@@ -29,7 +29,7 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   // Ganti URL ni kalau guna Cloudflare Tunnel untuk test di phone
-  final String _baseUrl = 'http://127.0.0.1:5000';
+  final String _baseUrl = 'https://quest-pike-shopper-knowledge.trycloudflare.com';
 
   Timer? _refreshTimer;
 
@@ -62,21 +62,24 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _openCampusMap() async {
-    final role = (widget.user['role'] ?? 'Student').toString().trim();
-    final mode = Uri.encodeComponent(role);
-    final uri = Uri.parse('$_baseUrl/campus-map?mode=$mode');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tidak dapat membuka halaman Campus Map.'),
-          backgroundColor: ScpsColors.dustyMauve,
-        ),
-      );
-    }
+  final role = (widget.user['role'] ?? 'Student').toString().trim();
+  final mode = Uri.encodeComponent(role);
+  final uri = Uri.parse('$_baseUrl/campus-map?mode=$mode');
+  try {
+    await launchUrl(
+      uri,
+      mode: LaunchMode.inAppBrowserView,
+    );
+  } catch (e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Error opening Campus Map: $e'),
+        backgroundColor: ScpsColors.dustyMauve,
+      ),
+    );
   }
+}
 
   Future<void> _fetchParkingData() async {
     try {

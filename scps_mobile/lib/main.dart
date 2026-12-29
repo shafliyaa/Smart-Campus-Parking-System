@@ -68,7 +68,7 @@ class _LoginPageState extends State<LoginPage> {
       _isLoading = true;
     });
 
-    final url = Uri.parse('http://127.0.0.1:5000/api/login');
+    final url = Uri.parse('https://quest-pike-shopper-knowledge.trycloudflare.com/api/login');
 
     try {
       final response = await http.post(

@@ -14,7 +14,7 @@ class PaymentPage extends StatefulWidget {
 
 class _PaymentPageState extends State<PaymentPage>
     with SingleTickerProviderStateMixin {
-  final String _baseUrl = 'http://127.0.0.1:5000';
+  final String _baseUrl = 'https://quest-pike-shopper-knowledge.trycloudflare.com';
 
   late TabController _tabController;
 

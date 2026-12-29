@@ -13,7 +13,7 @@ class NotificationsPage extends StatefulWidget {
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
-  final String _baseUrl = 'http://127.0.0.1:5000';
+  final String _baseUrl = 'https://quest-pike-shopper-knowledge.trycloudflare.com';
 
   bool _isLoading = true;
   String _activeFilter = 'all'; // all, violation, payment, resolved

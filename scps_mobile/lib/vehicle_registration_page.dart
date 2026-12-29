@@ -26,7 +26,7 @@ class _VehicleRegistrationPageState extends State<VehicleRegistrationPage> {
   static const bgSoft = Color(0xFFFFF8F6);
 
   // Ganti URL ni kalau guna Cloudflare Tunnel untuk test di phone
-  final String _baseUrl = 'http://127.0.0.1:5000';
+  final String _baseUrl = 'https://quest-pike-shopper-knowledge.trycloudflare.com';
 
   final _formKey = GlobalKey<FormState>();
   final _plateController = TextEditingController();

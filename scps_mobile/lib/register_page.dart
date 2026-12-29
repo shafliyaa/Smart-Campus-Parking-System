@@ -80,7 +80,7 @@ class _RegisterPageState extends State<RegisterPage> {
       _message = '';
     });
 
-    final url = Uri.parse('http://127.0.0.1:5000/api/register');
+    final url = Uri.parse('https://quest-pike-shopper-knowledge.trycloudflare.com/api/register');
 
     try {
       final response = await http.post(

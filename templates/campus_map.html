@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>USM Smart Campus Parking Map</title>
     <!-- Leaflet CSS & JS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -92,19 +93,20 @@
 
         /* Left Slide-out Sidebar Drawer */
         .sidebar-drawer {
-            position: absolute;
+            position: fixed;
             top: 0;
-            left: -400px; /* Hidden by default */
-            width: 370px;
-            max-width: 90vw;
-            height: 100vh;
+            left: -100%; /* Hidden by default */
+            width: 340px;
+            max-width: 85vw;
+            height: 100%;
+            height: 100dvh;
             background: #ffffff;
             z-index: 1100;
             box-shadow: 6px 0 25px rgba(0, 0, 0, 0.15);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            padding: 28px 24px;
+            padding: 20px 18px;
             transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             border-right: 1px solid #e2e8f0;
         }
@@ -237,6 +239,33 @@
         }
         .pin-green { background-color: #16a34a; }
         .pin-red { background-color: #dc2626; }
+
+        @media (max-width: 600px) {
+            .back-dashboard-btn {
+                top: 12px;
+                left: 12px;
+                padding: 8px 12px;
+                font-size: 12px;
+            }
+            .floating-header {
+                top: 56px;
+                padding: 12px 16px;
+                width: 92%;
+            }
+            .floating-header h1 {
+                font-size: 18px;
+            }
+            .floating-header p {
+                font-size: 11px;
+            }
+            .status-pill {
+                top: 126px;
+                padding: 6px 14px;
+                font-size: 11px;
+                gap: 10px;
+                white-space: nowrap;
+            }
+        }
     </style>
 </head>
 <body>
@@ -326,17 +355,12 @@
         let selectedZoneName = null;
 
         function goBackToDashboard() {
-            // Jika dibuka dari app Flutter sebagai tab baru, tutup tab ini untuk terus nampak Dashboard
             window.close();
-
-            // Fallback: jika browser sekat window.close(), kembali ke halaman sebelumnya atau /dashboard
-            setTimeout(() => {
-                if (window.history.length > 1) {
-                    window.history.back();
-                } else {
-                    window.location.href = '/dashboard';
-                }
-            }, 150);
+            if (window.history.length > 1) {
+                window.history.back();
+            } else {
+                alert('Please press the Back button on your phone to return to the SCPS app..');
+            }
         }
 
         function createPinIcon(availableCount, totalCount) {

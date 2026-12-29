@@ -20,7 +20,7 @@ class _ProfilePageState extends State<ProfilePage> {
   static const bgSoft = Color(0xFFFFF8F6);
 
   // Ganti URL ni kalau guna Cloudflare Tunnel untuk test di phone
-  final String _baseUrl = 'http://127.0.0.1:5000';
+  final String _baseUrl = 'https://quest-pike-shopper-knowledge.trycloudflare.com';
 
   var _vehicles = [];
   bool _isLoadingVehicles = true;
