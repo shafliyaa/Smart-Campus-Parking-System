@@ -2,7 +2,6 @@ import json
 import re
 import tempfile
 import threading
-from functools import wraps
 
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -38,23 +37,10 @@ import secrets
 app = Flask(__name__)
 app.secret_key = "wae1234"
 
-def admin_required(f):
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
+from flask_cors import CORS
+CORS(app, supports_credentials=True)
 
-        # Check whether someone is logged in
-        if "user_id" not in session:
-            return redirect(url_for("jklogin"))
-
-        # Check whether the account is Admin
-        if session.get("role") != "Admin":
-            return "403 - Access Denied. Admin only.", 403
-
-        return f(*args, **kwargs)
-
-    return decorated_function
-
-@app.route("/index")
+@app.route("/")
 def index():
     return render_template("index.html")
 
@@ -64,173 +50,13 @@ def dashboard_page():
     if "user_id" not in session:
         return redirect(url_for("index"))
 
-    if session.get("role") == "Admin":
-        return redirect(url_for("jkdashboard"))
-
     return redirect("/frontend/dashboard.html")
 
 @app.route("/frontend/<path:filename>")
 def serve_frontend(filename):
     return send_from_directory("frontend", filename)
 
-
-@app.route("/", methods=["GET", "POST"])
-@app.route("/jklogin", methods=["GET", "POST"])
-def jklogin():
-
-    # Display JK login page
-    if request.method == "GET":
-        return render_template("jklogin.html")
-
-    # Process login form
-    email = request.form.get("email", "").strip().lower()
-    password = request.form.get("password", "")
-
-    if not email or not password:
-        return render_template(
-            "jklogin.html",
-            error="Please enter your email and password."
-        )
-
-    db = None
-    cursor = None
-
-    try:
-        db = connect_db()
-        cursor = db.cursor()
-
-        cursor.execute("""
-            SELECT user_id, password_hash, role
-            FROM users
-            WHERE email = %s
-            LIMIT 1
-        """, (email,))
-
-        user = cursor.fetchone()
-
-        if not user or not check_password_hash(user[1], password):
-            return render_template(
-                "jklogin.html",
-                error="Incorrect email or password."
-            )
-
-        if user[2] != "Admin":
-            return render_template(
-                "jklogin.html",
-                error="Access denied. Admin account required."
-            ), 403
-
-        # Create JK session
-        session.clear()
-        session["user_id"] = user[0]
-        session["role"] = user[2]
-
-        return redirect(url_for("jkdashboard"))
-
-    except Exception:
-        app.logger.exception("JK login error")
-
-        return render_template(
-            "jklogin.html",
-            error="Unable to process login. Please try again."
-        ), 500
-
-    finally:
-        if cursor is not None:
-            cursor.close()
-
-        if db is not None:
-            db.close()
-
-
-@app.route("/api/jk-login", methods=["POST"])
-def api_jk_login():
-
-    data = request.get_json(silent=True)
-
-    if not isinstance(data, dict):
-        return jsonify({
-            "status": "ERROR",
-            "message": "Invalid login data."
-        }), 400
-
-    email = str(data.get("email", "")).strip().lower()
-    password = str(data.get("password", ""))
-
-    if not email or not password:
-        return jsonify({
-            "status": "ERROR",
-            "message": "Please enter your email and password."
-        }), 400
-
-    db = None
-    cursor = None
-
-    try:
-        db = connect_db()
-        cursor = db.cursor()
-
-        cursor.execute("""
-            SELECT
-                user_id,
-                full_name,
-                email,
-                password_hash,
-                role
-            FROM users
-            WHERE email = %s
-            LIMIT 1
-        """, (email,))
-
-        user = cursor.fetchone()
-
-        # Check login credentials
-        if not user or not check_password_hash(user[3], password):
-            return jsonify({
-                "status": "ERROR",
-                "message": "Incorrect email or password."
-            }), 401
-
-        # Only Admin accounts can access JK website
-        if user[4] != "Admin":
-            return jsonify({
-                "status": "ERROR",
-                "message": "Access denied. This login is for JK personnel only."
-            }), 403
-
-        # Create Admin session
-        session.clear()
-        session["user_id"] = user[0]
-        session["role"] = user[4]
-
-        return jsonify({
-            "status": "SUCCESS",
-            "message": "JK login successful!",
-            "user": {
-                "user_id": user[0],
-                "name": user[1],
-                "email": user[2],
-                "role": user[4]
-            }
-        }), 200
-
-    except Exception:
-        app.logger.exception("JK login error.")
-
-        return jsonify({
-            "status": "ERROR",
-            "message": "Unable to connect to the database."
-        }), 500
-
-    finally:
-        if cursor is not None:
-            cursor.close()
-
-        if db is not None:
-            db.close()
-
 @app.route("/jkdashboard")
-@admin_required
 def jkdashboard():
     db = connect_db()
     cursor = db.cursor()
@@ -347,7 +173,6 @@ def enforcement():
 
 
 @app.route("/violations")
-@admin_required
 def violations():
 
     db = connect_db()
@@ -440,7 +265,6 @@ def remove_violation():
     return redirect(url_for("violations"))
 
 @app.route("/grace-periods")
-@admin_required
 def grace_periods_page():
 
     db = connect_db()
@@ -577,7 +401,6 @@ def mark_clamped(violation_id):
     return redirect(url_for("clamping_management"))
 
 @app.route("/clamping")
-@admin_required
 def clamping_management():
     db = connect_db()
     cursor = db.cursor(dictionary=True)
@@ -706,7 +529,6 @@ def mark_released(violation_id):
 
 
 @app.route("/occupancy")
-@admin_required
 def occupancy_dashboard():
 
     db = None
@@ -1126,7 +948,8 @@ def get_synthetic_ocr_records():
 
 @app.route("/campus-map")
 def campus_map_page():
-    return render_template("campus_map.html")
+    is_visitor = (request.args.get("mode") == "Student") or ("user_id" not in session)
+    return render_template("campus_map.html", is_visitor=is_visitor)
 
 @app.route("/api/campus-map")
 def api_campus_map():
@@ -1137,7 +960,34 @@ def api_toggle_slot(slot_id):
     toggle_or_update_slot(slot_id)
     return jsonify({"status": "updated", "slot_id": slot_id})
 
+@app.route("/api/violation-status")
+def api_violation_status():
+    plate = request.args.get("plate", "").strip().upper()
+    if not plate:
+        return jsonify({
+            "has_unpaid_violation": False,
+            "unpaid_count": 0
+        })
 
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute("""
+        SELECT COUNT(*) AS unpaid_count,
+               COALESCE(SUM(fine_amount), 0) AS total_fine
+        FROM parking_violations
+        WHERE UPPER(plate_number) = %s
+          AND violation_status IN ('Pending', 'Clamped')
+    """, (plate,))
+    row = cursor.fetchone()
+    cursor.close()
+    db.close()
+
+    unpaid_count = int(row["unpaid_count"] or 0)
+    return jsonify({
+        "has_unpaid_violation": unpaid_count > 0,
+        "unpaid_count": unpaid_count,
+        "total_fine": float(row["total_fine"] or 0)
+    })
 
 @app.route("/api/register", methods=["POST"])
 def api_register():
@@ -1294,23 +1144,21 @@ def api_login():
 
         user = cursor.fetchone()
 
+        print("LOGIN EMAIL FOUND:", user is not None)
+
+        if user:
+            print("PASSWORD MATCH:", check_password_hash(user[3], password))
+
         if not user or not check_password_hash(user[3], password):
+
             return jsonify({
                 "status": "ERROR",
                 "message": "Incorrect email or password. Please try again."
             }), 401
 
-        # Admin accounts must use the separate JK login
-        if user[4] == "Admin":
-            return jsonify({
-                "status": "ERROR",
-                "message": "Please use the JK website login."
-            }), 403
-
-        # Create normal Student/Staff session
+        # Store logged-in user in Flask session
         session.clear()
         session["user_id"] = user[0]
-        session["role"] = user[4]
 
         return jsonify({
             "status": "SUCCESS",
@@ -1327,7 +1175,7 @@ def api_login():
         }), 200
 
     except Exception:
-        app.logger.exception("Normal login error.")
+        app.logger.exception("Login error.")
 
         return jsonify({
             "status": "ERROR",
@@ -1340,6 +1188,7 @@ def api_login():
 
         if db is not None:
             db.close()
+
 
 
 @app.route("/api/profile", methods=["GET"])
@@ -1466,7 +1315,10 @@ def get_my_vehicle():
 
 @app.route("/api/register-vehicle", methods=["POST"])
 def register_vehicle():
-    if "user_id" not in session:
+    data = request.get_json() or {}
+    user_id = session.get("user_id") or data.get("user_id")
+
+    if not user_id:
         return jsonify({
             "status": "ERROR",
             "message": "Please log in first."
@@ -1518,7 +1370,7 @@ def register_vehicle():
             )
             VALUES (%s, %s, %s, %s, %s, %s)
         """, (
-            session["user_id"],
+            user_id,
             plate,
             vehicle_type or None,
             vehicle_brand or None,
@@ -1542,6 +1394,134 @@ def register_vehicle():
         return jsonify({
             "status": "ERROR",
             "message": "Unable to register vehicle."
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+        if db:
+            db.close()
+
+@app.route("/api/my-vehicles", methods=["GET"])
+def get_my_vehicles():
+    user_id = session.get("user_id") or request.args.get("user_id")
+
+    if not user_id:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please log in first."
+        }), 401
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                vehicle_id,
+                plate_number,
+                vehicle_type,
+                vehicle_brand,
+                vehicle_model,
+                vehicle_color
+            FROM vehicles
+            WHERE user_id = %s
+            ORDER BY vehicle_id DESC
+        """, (user_id,))
+
+        vehicles = cursor.fetchall()
+
+        return jsonify({
+            "status": "SUCCESS",
+            "vehicles": vehicles
+        }), 200
+
+    except Exception as e:
+        print("Get vehicles error:", e)
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to retrieve vehicles."
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+        if db:
+            db.close()
+
+
+@app.route("/api/update-vehicle/<int:vehicle_id>", methods=["PUT"])
+def update_vehicle(vehicle_id):
+    data = request.get_json() or {}
+    user_id = session.get("user_id") or data.get("user_id")
+
+    if not user_id:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Please log in first."
+        }), 401
+
+    plate = str(data.get("plate_number", "")).strip().upper()
+    vehicle_type = str(data.get("vehicle_type", "")).strip()
+    vehicle_brand = str(data.get("vehicle_brand", "")).strip()
+    vehicle_model = str(data.get("vehicle_model", "")).strip()
+    vehicle_color = str(data.get("vehicle_color", "")).strip()
+
+    if not plate:
+        return jsonify({
+            "status": "ERROR",
+            "message": "Vehicle plate number is required."
+        }), 400
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+        cursor = db.cursor()
+
+        cursor.execute("""
+            UPDATE vehicles
+            SET plate_number = %s,
+                vehicle_type = %s,
+                vehicle_brand = %s,
+                vehicle_model = %s,
+                vehicle_color = %s
+            WHERE vehicle_id = %s AND user_id = %s
+        """, (
+            plate,
+            vehicle_type or None,
+            vehicle_brand or None,
+            vehicle_model or None,
+            vehicle_color or None,
+            vehicle_id,
+            user_id
+        ))
+
+        if cursor.rowcount == 0:
+            db.rollback()
+            return jsonify({
+                "status": "ERROR",
+                "message": "Vehicle not found or no changes made."
+            }), 404
+
+        db.commit()
+
+        return jsonify({
+            "status": "SUCCESS",
+            "message": "Vehicle updated successfully!"
+        }), 200
+
+    except Exception as e:
+        if db:
+            db.rollback()
+        print("Update vehicle error:", e)
+        return jsonify({
+            "status": "ERROR",
+            "message": "Unable to update vehicle."
         }), 500
 
     finally:
@@ -1690,7 +1670,6 @@ def jk_create_payment():
 
 @app.route("/cctv")
 @app.route("/cctv/recordings")
-@admin_required
 def cctv_dashboard():
     db = None
     cursor = None
@@ -1978,6 +1957,93 @@ def jk_violation_alerts():
 def jk_logout():
     session.clear()
     return redirect(url_for("jklogin"))
+
+# ============================================================
+# MOBILE APP PAYMENT & VIOLATION HISTORY APIs
+# ============================================================
+
+@app.route("/api/violations")
+def api_violations():
+    plate = request.args.get("plate", "").strip().upper()
+    if not plate:
+        return jsonify({"violations": []})
+
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute("""
+        SELECT violation_id, plate_number, parking_zone,
+               violation_type, violation_status, fine_amount, violation_time
+        FROM parking_violations
+        WHERE UPPER(plate_number) = %s
+          AND violation_status IN ('Pending', 'Clamped')
+        ORDER BY violation_time DESC
+    """, (plate,))
+    rows = cursor.fetchall()
+    cursor.close()
+    db.close()
+
+    for r in rows:
+        r["fine_amount"] = float(r["fine_amount"] or 0)
+        if r.get("violation_time"):
+            r["violation_time"] = r["violation_time"].isoformat()
+
+    return jsonify({"violations": rows})
+
+
+@app.route("/api/pay", methods=["POST"])
+def api_pay():
+    data = request.get_json(silent=True) or {}
+    violation_ids = data.get("violation_ids", [])
+
+    if not violation_ids:
+        return jsonify({"status": "ERROR", "message": "No violations selected."}), 400
+
+    db = connect_db()
+    cursor = db.cursor()
+    placeholders = ",".join(["%s"] * len(violation_ids))
+    cursor.execute(f"""
+        UPDATE parking_violations
+        SET violation_status = 'Released',
+            released_at = NOW()
+        WHERE violation_id IN ({placeholders})
+    """, tuple(violation_ids))
+    db.commit()
+    cursor.close()
+    db.close()
+
+    return jsonify({"status": "SUCCESS"})
+
+
+@app.route("/api/payment-history")
+def api_payment_history():
+    plate = request.args.get("plate", "").strip().upper()
+    if not plate:
+        return jsonify({"history": []})
+
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute("""
+        SELECT violation_id, plate_number, parking_zone,
+               violation_type, violation_status, fine_amount,
+               violation_time, released_at
+        FROM parking_violations
+        WHERE UPPER(plate_number) = %s
+          AND violation_status = 'Released'
+        ORDER BY released_at DESC, violation_time DESC
+    """, (plate,))
+    rows = cursor.fetchall()
+    cursor.close()
+    db.close()
+
+    for r in rows:
+        r["fine_amount"] = float(r["fine_amount"] or 0)
+        if r.get("violation_time"):
+            r["violation_time"] = r["violation_time"].isoformat()
+        if r.get("released_at"):
+            r["released_at"] = r["released_at"].isoformat()
+
+    return jsonify({"history": rows})
+
 
 if __name__ == "__main__":
 

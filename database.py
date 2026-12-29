@@ -22,8 +22,3 @@ def connect_db():
     cursor.close()
 
     return connection
-
-
-print("DB HOST:", os.getenv("DB_HOST"))
-print("DB USER:", os.getenv("DB_USER"))
-print("DB PASSWORD LOADED:", bool(os.getenv("DB_PASSWORD")))
