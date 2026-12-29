@@ -1129,7 +1129,16 @@ def get_synthetic_ocr_records():
 
 @app.route("/campus-map")
 def campus_map_page():
-    return render_template("campus_map.html")
+
+    is_visitor = (
+        request.args.get("mode") == "Student"
+        or "user_id" not in session
+    )
+
+    return render_template(
+        "campus_map.html",
+        is_visitor=is_visitor
+    )
 
 @app.route("/api/campus-map")
 def api_campus_map():
