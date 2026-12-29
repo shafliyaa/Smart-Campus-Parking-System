@@ -23,21 +23,10 @@
 
         <p class="menu-heading">MAIN MENU</p>
 
-        <a href="dashboard.html" class="menu-link">
-            🏠 Dashboard
-        </a>
-
-        <a href="/campus-map" class="menu-link">
-            🅿️ Parking Map
-        </a>
-
-        <a href="notifications.html" class="menu-link active">
-            🔔 Notifications
-        </a>
-
-        <a href="profile.html" class="menu-link">
-            👤 My Profile
-        </a>
+        <a href="/dashboard" class="menu-link">🏠 Dashboard</a>
+        <a href="/payment" class="menu-link">💳 Payment</a>
+        <a href="/notifications" class="menu-link active">🔔 Notifications</a>
+        <a href="/profile" class="menu-link">👤 My Profile</a>
 
         <div class="sidebar-bottom">
             <a href="login.html" class="menu-link logout-link">
@@ -46,7 +35,6 @@
         </div>
 
     </aside>
-
 
     <!-- MAIN CONTENT -->
     <main class="dashboard-content">
@@ -60,16 +48,15 @@
             </div>
 
             <div class="user-info">
-                <div class="user-avatar">S</div>
+                <div class="user-avatar" id="userAvatar">U</div>
 
                 <div>
-                    <strong>Student User</strong>
-                    <p>Student</p>
+                    <strong id="userName">Loading...</strong>
+                    <p id="userRole">User</p>
                 </div>
             </div>
 
         </header>
-
 
         <!-- PAGE INTRODUCTION -->
         <section class="dashboard-welcome">
@@ -88,7 +75,6 @@
             </div>
 
         </section>
-
 
         <!-- NOTIFICATION HISTORY -->
         <section class="dashboard-section">
@@ -137,17 +123,12 @@
 
         </section>
 
-
-        
-
-
         <!-- FOOTER -->
         <footer class="dashboard-footer">
             Smart Campus Parking System (SCPS) © 2026
         </footer>
 
     </main>
-
 
     <!-- NOTIFICATION JAVASCRIPT -->
     <script src="js/notifications.js"></script>

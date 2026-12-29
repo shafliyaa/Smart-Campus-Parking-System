@@ -1,12 +1,14 @@
 
 /* ==================================
    SCPS USER PROFILE
-   FRONTEND DEMONSTRATION VERSION
+   FLASK + TiDB VERSION
 ================================== */
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    /* RETRIEVE USER INFORMATION */
+    /* ==================================
+       RETRIEVE USER INFORMATION
+    ================================== */
 
     const savedUser = localStorage.getItem("scpsUser");
 
@@ -25,7 +27,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
 
-    /* PERSONAL INFORMATION */
+    /* ==================================
+       PERSONAL INFORMATION
+    ================================== */
 
     document.getElementById("profileName").textContent =
         user.name || "-";
@@ -37,7 +41,9 @@ document.addEventListener("DOMContentLoaded", function () {
         user.role || "-";
 
 
-    /* STUDENT AND STAFF INFORMATION */
+    /* ==================================
+       STUDENT AND STAFF INFORMATION
+    ================================== */
 
     const studentSection =
         document.getElementById("studentProfileSection");
@@ -74,205 +80,107 @@ document.addEventListener("DOMContentLoaded", function () {
 
     /* ==================================
        VEHICLE INFORMATION
+       CONNECTED TO FLASK + TiDB
     ================================== */
 
     const vehicleList =
         document.getElementById("registeredVehicleList");
 
-    const savedVehicles =
-        localStorage.getItem("scpsVehicles");
-
-    let vehicles = [];
-
-    try {
-        vehicles = JSON.parse(savedVehicles || "[]");
-
-        if (!Array.isArray(vehicles)) {
-            vehicles = [];
-        }
-
-    } catch (error) {
-        vehicles = [];
-    }
-
-    // Display vehicles belonging to the logged-in user
-    const userVehicles = vehicles.filter(function (vehicle) {
-        return vehicle.ownerEmail &&
-            user.email &&
-            vehicle.ownerEmail.toLowerCase() ===
-            user.email.toLowerCase();
-    });
-
     vehicleList.innerHTML = "";
 
-    if (userVehicles.length > 0) {
+    async function loadVehicleInformation() {
 
-        userVehicles.forEach(function (vehicle) {
+        try {
 
+            const response = await fetch("/api/my-vehicle", {
+                method: "GET",
+                credentials: "include"
+            });
+
+            const result = await response.json();
+
+            // No registered vehicle
+            if (response.status === 404) {
+
+                const message = document.createElement("p");
+
+                message.textContent =
+                    "No registered vehicles found. Please register your vehicle.";
+
+                vehicleList.appendChild(message);
+
+                return;
+            }
+
+            // Other errors
+            if (!response.ok) {
+
+                const message = document.createElement("p");
+
+                message.textContent =
+                    result.message || "Unable to load vehicle information.";
+
+                vehicleList.appendChild(message);
+
+                return;
+            }
+
+            // Create vehicle card
             const vehicleCard = document.createElement("div");
+
             vehicleCard.className = "profile-card";
 
             const plate = document.createElement("h3");
-            plate.textContent = "🚗 " + vehicle.plateNumber;
+
+            plate.textContent =
+                "🚗 " + result.plate_number;
 
             const type = document.createElement("p");
-            type.textContent = "Vehicle Type: " + vehicle.vehicleType;
+
+            type.textContent =
+                "Vehicle Type: " + (result.vehicle_type || "-");
 
             const brand = document.createElement("p");
-            brand.textContent = "Brand: " + vehicle.vehicleBrand;
+
+            brand.textContent =
+                "Brand: " + (result.vehicle_brand || "-");
 
             const model = document.createElement("p");
-            model.textContent = "Model: " + vehicle.vehicleModel;
+
+            model.textContent =
+                "Model: " + (result.vehicle_model || "-");
 
             const color = document.createElement("p");
-            color.textContent = "Colour: " + vehicle.vehicleColor;
 
+            color.textContent =
+                "Colour: " + (result.vehicle_color || "-");
 
-            // EDIT BUTTON
-            const editButton = document.createElement("button");
-            editButton.textContent = "✏️ Edit Vehicle";
-
-            editButton.addEventListener("click", function () {
-
-                const newPlate = prompt(
-                    "Enter vehicle plate number:",
-                    vehicle.plateNumber
-                );
-
-                if (newPlate === null) return;
-
-                const newType = prompt(
-                    "Enter vehicle type (Car or Motorcycle):",
-                    vehicle.vehicleType
-                );
-
-                if (newType === null) return;
-
-                const newBrand = prompt(
-                    "Enter vehicle brand:",
-                    vehicle.vehicleBrand
-                );
-
-                if (newBrand === null) return;
-
-                const newModel = prompt(
-                    "Enter vehicle model:",
-                    vehicle.vehicleModel
-                );
-
-                if (newModel === null) return;
-
-                const newColor = prompt(
-                    "Enter vehicle colour:",
-                    vehicle.vehicleColor
-                );
-
-                if (newColor === null) return;
-
-                // Validate empty fields
-                if (
-                    !newPlate.trim() ||
-                    !newType.trim() ||
-                    !newBrand.trim() ||
-                    !newModel.trim() ||
-                    !newColor.trim()
-                ) {
-                    alert("Please fill in all vehicle details.");
-                    return;
-                }
-
-                const updatedPlate = newPlate.trim().toUpperCase();
-
-                // Check duplicate plate number
-                const duplicate = vehicles.some(function (item) {
-                    return item.plateNumber === updatedPlate &&
-                        item !== vehicle;
-                });
-
-                if (duplicate) {
-                    alert("This plate number is already registered.");
-                    return;
-                }
-
-                // Update vehicle details
-                vehicle.plateNumber = updatedPlate;
-                vehicle.vehicleType = newType.trim();
-                vehicle.vehicleBrand = newBrand.trim();
-                vehicle.vehicleModel = newModel.trim();
-                vehicle.vehicleColor = newColor.trim();
-
-                localStorage.setItem(
-                    "scpsVehicles",
-                    JSON.stringify(vehicles)
-                );
-
-                alert("Vehicle details updated successfully!");
-
-                location.reload();
-
-            });
-
-
-            // DELETE BUTTON
-            const deleteButton = document.createElement("button");
-
-            deleteButton.textContent = "🗑️ Delete Vehicle";
-
-            deleteButton.style.backgroundColor = "#dc2626";
-            deleteButton.style.color = "white";
-            deleteButton.style.marginLeft = "10px";
-
-            deleteButton.addEventListener("click", function () {
-
-                const confirmDelete = confirm(
-                    "Are you sure you want to delete vehicle " +
-                    vehicle.plateNumber + "?"
-                );
-
-                if (!confirmDelete) {
-                    return;
-                }
-
-                const vehicleIndex = vehicles.indexOf(vehicle);
-
-                if (vehicleIndex !== -1) {
-                    vehicles.splice(vehicleIndex, 1);
-                }
-
-                localStorage.setItem(
-                    "scpsVehicles",
-                    JSON.stringify(vehicles)
-                );
-
-                alert("Vehicle deleted successfully!");
-
-                location.reload();
-
-            });
-
-
+            // Add vehicle information
             vehicleCard.appendChild(plate);
             vehicleCard.appendChild(type);
             vehicleCard.appendChild(brand);
             vehicleCard.appendChild(model);
             vehicleCard.appendChild(color);
-            vehicleCard.appendChild(editButton);
-            vehicleCard.appendChild(deleteButton);
 
             vehicleList.appendChild(vehicleCard);
 
-        });
+        } catch (error) {
 
-    } else {
+            console.error("Vehicle loading error:", error);
 
-        const message = document.createElement("p");
+            const message = document.createElement("p");
 
-        message.textContent =
-            "No registered vehicles found. Please register your vehicle.";
+            message.textContent =
+                "Unable to connect to the server. Please try again.";
 
-        vehicleList.appendChild(message);
+            vehicleList.appendChild(message);
+
+        }
 
     }
+
+    // Load vehicle from database
+    loadVehicleInformation();
 
 
     /* ==================================
@@ -303,7 +211,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
 
-    // CALCULATE PAID AND OUTSTANDING AMOUNTS
+    // Calculate paid and outstanding amounts
     let totalPaid = 0;
     let outstandingFees = 0;
 
@@ -324,7 +232,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
 
-    // UPDATE PAYMENT SUMMARY
+    // Update payment summary
     document.getElementById("totalPaid").textContent =
         "RM " + totalPaid.toFixed(2);
 
@@ -342,7 +250,7 @@ document.addEventListener("DOMContentLoaded", function () {
     paymentHistory.innerHTML = "";
 
 
-    // FORMAT DATE AND TIME
+    // Format date and time
     function formatPaymentDate(dateValue) {
 
         if (!dateValue) {
@@ -376,18 +284,22 @@ document.addEventListener("DOMContentLoaded", function () {
             record.className = "payment-history-record";
 
             const reference = document.createElement("p");
+
             reference.textContent =
                 "Reference: " + violation.id;
 
             const description = document.createElement("p");
+
             description.textContent =
                 "Violation: " + violation.type;
 
             const plate = document.createElement("p");
+
             plate.textContent =
                 "Vehicle Plate: " + violation.plate;
 
             const violationDate = document.createElement("p");
+
             violationDate.textContent =
                 "Violation Date & Time: " +
                 formatPaymentDate(
@@ -395,6 +307,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 );
 
             const amount = document.createElement("p");
+
             amount.textContent =
                 "Fine Amount: RM " +
                 (Number(violation.fee) || 0).toFixed(2);
@@ -418,7 +331,7 @@ document.addEventListener("DOMContentLoaded", function () {
             record.appendChild(status);
 
 
-            // SHOW PAYMENT DATE ONLY IF PAID
+            // Show payment date only if paid
             if (violation.status === "paid" && violation.paidAt) {
 
                 const paymentDate = document.createElement("p");

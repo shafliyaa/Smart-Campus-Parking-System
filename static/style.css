@@ -3226,3 +3226,945 @@ textarea {
     }
 }
 
+
+/* =========================================
+   SCPS - JK PERSONNEL LOGIN PAGE
+========================================= */
+
+.jk-login-page {
+    min-height: 100vh;
+    margin: 0;
+    padding: 30px 20px;
+    box-sizing: border-box;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    font-family: Arial, sans-serif;
+
+    background: linear-gradient(
+        135deg,
+        #142744,
+        #1e40af,
+        #2563eb
+    );
+}
+
+/* MAIN LOGIN CARD */
+
+.jk-login-container {
+    width: 100%;
+    max-width: 430px;
+
+    background: #ffffff;
+
+    border-radius: 16px;
+    overflow: hidden;
+
+    box-shadow: 0 15px 45px rgba(0, 0, 0, 0.25);
+}
+
+/* HEADER */
+
+.jk-login-header {
+    text-align: center;
+    padding: 35px 25px 25px;
+}
+
+.jk-login-icon {
+    width: 65px;
+    height: 65px;
+
+    margin: 0 auto 15px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #eff6ff;
+    border-radius: 18px;
+
+    font-size: 32px;
+}
+
+.jk-login-header h1 {
+    margin: 0;
+    color: #004052ff;
+    font-size: 32px;
+    font-weight: 800;
+}
+
+.jk-login-header h2 {
+    margin: 10px 0 6px;
+    color: #172b4d;
+    font-size: 19px;
+}
+
+.jk-login-header p {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+/* DIVIDER */
+
+.jk-login-divider {
+    height: 1px;
+    background: #e5eaf2;
+    margin: 0 30px;
+}
+
+/* LOGIN CONTENT */
+
+.jk-login-content {
+    padding: 25px 35px 30px;
+}
+
+.jk-login-content h3 {
+    margin: 0 0 8px;
+    color: #172b4d;
+    font-size: 23px;
+}
+
+.jk-login-description {
+    margin: 0 0 25px;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* INPUT FIELDS */
+
+.jk-form-group {
+    margin-bottom: 20px;
+}
+
+.jk-form-group label {
+    display: block;
+    margin-bottom: 8px;
+
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.jk-form-group input {
+    width: 100%;
+    height: 46px;
+
+    padding: 0 13px;
+    box-sizing: border-box;
+
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+
+    background: #f8fafc;
+
+    font-size: 14px;
+    outline: none;
+
+    transition: 0.2s;
+}
+
+.jk-form-group input:focus {
+    border-color: #2563eb;
+    background: #ffffff;
+
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* LOGIN BUTTON */
+
+.jk-login-button {
+    width: 100%;
+    height: 48px;
+
+    margin-top: 8px;
+
+    border: none;
+    border-radius: 8px;
+
+    background: #1e40af;
+    color: #ffffff;
+
+    font-size: 15px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition: 0.2s;
+}
+
+.jk-login-button:hover {
+    background: #1d4ed8;
+    transform: translateY(-1px);
+}
+
+/* ERROR MESSAGE */
+
+.jk-login-error {
+    margin-top: 18px;
+    padding: 12px;
+
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 7px;
+
+    color: #b91c1c;
+    font-size: 13px;
+    text-align: center;
+}
+
+/* FOOTER */
+
+.jk-login-footer {
+    padding: 17px;
+    text-align: center;
+
+    background: #f8fafc;
+    border-top: 1px solid #e5eaf2;
+}
+
+.jk-login-footer p {
+    margin: 0 0 5px;
+
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.jk-login-footer span {
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 480px) {
+
+    .jk-login-content {
+        padding: 22px;
+    }
+
+    .jk-login-header {
+        padding: 28px 20px 22px;
+    }
+
+}
+
+
+/* =========================================
+   JK LOGIN - NO SCROLL LAYOUT
+========================================= */
+
+html,
+body.jk-login-page {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+}
+
+body.jk-login-page {
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    padding: 15px;
+    box-sizing: border-box;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    overflow-y: auto;
+}
+
+/* Smaller login card */
+
+.jk-login-container {
+    width: 100%;
+    max-width: 400px;
+    margin: auto;
+    border-radius: 14px;
+}
+
+/* Reduce header spacing */
+
+.jk-login-header {
+    padding: 22px 20px 16px;
+}
+
+.jk-login-icon {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 9px;
+    font-size: 25px;
+}
+
+.jk-login-header h1 {
+    font-size: 27px;
+}
+
+.jk-login-header h2 {
+    margin: 6px 0;
+    font-size: 17px;
+}
+
+.jk-login-header p {
+    font-size: 12px;
+}
+
+/* Reduce login content spacing */
+
+.jk-login-content {
+    padding: 18px 28px 20px;
+}
+
+.jk-login-content h3 {
+    font-size: 20px;
+}
+
+.jk-login-description {
+    margin-bottom: 17px;
+    font-size: 12px;
+}
+
+.jk-form-group {
+    margin-bottom: 14px;
+}
+
+.jk-form-group input {
+    height: 42px;
+}
+
+.jk-login-button {
+    height: 43px;
+    margin-top: 4px;
+    font-size: 14px;
+}
+
+/* Smaller footer */
+
+.jk-login-footer {
+    padding: 11px;
+}
+
+/* Short screen adjustment */
+
+@media (max-height: 650px) {
+    .jk-login-header {
+        padding: 12px 20px 10px;
+    }
+
+    .jk-login-icon {
+        width: 38px;
+        height: 38px;
+        font-size: 21px;
+        margin-bottom: 5px;
+    }
+
+    .jk-login-content {
+        padding: 12px 25px;
+    }
+
+    .jk-login-description {
+        margin-bottom: 10px;
+    }
+
+    .jk-form-group {
+        margin-bottom: 10px;
+    }
+
+    .jk-login-footer {
+        padding: 8px;
+    }
+}
+
+/* ==================================
+   SCPS DARK TEAL COLOUR THEME
+================================== */
+
+:root {
+    --ink-black: #002029ff;
+    --jet-black: #00303dff;
+    --dark-teal: #004052ff;
+    --dark-teal-2: #005066ff;
+    --dark-teal-3: #00607aff;
+
+    --page-background: #f3f7f8;
+    --card-background: #ffffff;
+    --border-color: #dce7e9;
+    --text-primary: #002029ff;
+    --text-secondary: #526b72;
+}
+
+/* Main background */
+body {
+    background-color: var(--page-background);
+    color: var(--text-primary);
+}
+
+/* Sidebar */
+.sidebar {
+    background: var(--ink-black);
+}
+
+.sidebar a {
+    color: #ffffff;
+}
+
+.sidebar a:hover,
+.sidebar a.active {
+    background: var(--dark-teal);
+}
+
+/* Headings */
+h1, h2, h3, h4 {
+    color: var(--jet-black);
+}
+
+/* Cards and containers */
+.card,
+.dashboard-card,
+.content-card,
+.payment-summary-card {
+    background-color: var(--card-background);
+    border-color: var(--border-color);
+}
+
+/* Buttons */
+button,
+.btn,
+.primary-btn {
+    background-color: var(--dark-teal);
+    color: #ffffff;
+    border-color: var(--dark-teal);
+}
+
+button:hover,
+.btn:hover,
+.primary-btn:hover {
+    background-color: var(--dark-teal-2);
+}
+
+/* Secondary buttons */
+.secondary-btn {
+    background-color: var(--dark-teal-3);
+    color: #ffffff;
+}
+
+/* Form fields */
+input,
+select,
+textarea {
+    border-color: var(--border-color);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--dark-teal-3);
+    outline-color: var(--dark-teal-3);
+}
+
+/* Tables */
+table th {
+    background-color: var(--jet-black);
+    color: #ffffff;
+}
+
+table td {
+    border-color: var(--border-color);
+}
+
+/* Links */
+a {
+    color: var(--dark-teal-2);
+}
+
+a:hover {
+    color: var(--dark-teal-3);
+}
+
+/* Navigation and accent elements */
+.navbar,
+.section-header {
+    background-color: var(--jet-black);
+    color: #ffffff;
+}
+
+/* Keep warning, violation and payment status colours unchanged */
+
+/* ==================================
+   SCPS JK LOGIN - DARK TEAL THEME
+================================== */
+
+.login-page,
+body.login-page {
+    background: linear-gradient(
+        135deg,
+        #002029ff,
+        #00303dff,
+        #004052ff
+    );
+    color: #002029ff;
+}
+
+/* Login container */
+.login-container {
+    background: #ffffff;
+    border: 1px solid #dce7e9;
+    border-radius: 14px;
+    box-shadow: 0 10px 35px rgba(0, 32, 41, 0.2);
+}
+
+/* Login title */
+.login-container h1,
+.login-container h2 {
+    color: #00303dff;
+}
+
+/* Description */
+.login-container p {
+    color: #526b72;
+}
+
+/* Input fields */
+.login-container input {
+    background: #f7fafb;
+    border: 1px solid #dce7e9;
+    color: #002029ff;
+    border-radius: 8px;
+}
+
+.login-container input:focus {
+    border-color: #00607aff;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(0, 96, 122, 0.12);
+}
+
+/* Login button */
+.login-container button,
+.login-container .login-btn {
+    background: #004052ff;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    transition: background 0.2s ease;
+}
+
+.login-container button:hover,
+.login-container .login-btn:hover {
+    background: #005066ff;
+}
+
+/* Links */
+.login-container a {
+    color: #005066ff;
+}
+
+.login-container a:hover {
+    color: #00607aff;
+}
+
+/* Error and success messages */
+.login-container .error-message {
+    color: #dc2626;
+}
+
+.login-container .success-message {
+    color: #15803d;
+}
+
+/* ==================================
+   JK LOGIN - DARK TEAL THEME
+================================== */
+
+/* ==================================
+   JK LOGIN - DARK TEAL GRADIENT
+================================== */
+
+body.jk-login-page {
+    min-height: 100vh;
+    background: linear-gradient(
+        135deg,
+        #002029ff 0%,
+        #00303dff 25%,
+        #004052ff 50%,
+        #005066ff 75%,
+        #00607aff 100%
+    ) !important;
+
+    background-attachment: fixed;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Login card */
+body.jk-login-page .login-container {
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.25);
+}
+
+/* Login headings */
+body.jk-login-page .login-container h1,
+body.jk-login-page .login-container h2 {
+    color: #00303dff !important;
+}
+
+/* Text */
+body.jk-login-page .login-container p,
+body.jk-login-page .login-container label {
+    color: #00303dff;
+}
+
+/* Input fields */
+body.jk-login-page #email,
+body.jk-login-page #password {
+    background: #f3f7f8 !important;
+    border: 1px solid #b9cdd2 !important;
+    color: #002029ff !important;
+}
+
+body.jk-login-page #email:focus,
+body.jk-login-page #password:focus {
+    border-color: #00607aff !important;
+    box-shadow: 0 0 0 3px rgba(0, 96, 122, 0.15);
+    outline: none;
+}
+
+/* Login button */
+body.jk-login-page .login-container button {
+    background: #004052ff !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+
+body.jk-login-page .login-container button:hover {
+    background: #005066ff !important;
+}
+
+/* Links */
+body.jk-login-page .login-container a {
+    color: #005066ff !important;
+}
+
+/* ==================================
+   JK LOGIN BUTTON - FORCE DARK TEAL
+================================== */
+
+body.jk-login-page .login-container button,
+body.jk-login-page .login-container button[type="submit"],
+body.jk-login-page .login-container input[type="submit"],
+body.jk-login-page .login-container .login-btn,
+body.jk-login-page .login-container .btn {
+    background: linear-gradient(
+        135deg,
+        #004052ff,
+        #005066ff,
+        #00607aff
+    ) !important;
+
+    background-color: #004052ff !important;
+    color: #ffffff !important;
+    border: none !important;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+body.jk-login-page .login-container button:hover,
+body.jk-login-page .login-container input[type="submit"]:hover,
+body.jk-login-page .login-container .login-btn:hover,
+body.jk-login-page .login-container .btn:hover {
+    background: linear-gradient(
+        135deg,
+        #002029ff,
+        #004052ff
+    ) !important;
+
+    color: #ffffff !important;
+}
+
+/* ==================================
+   JK LOGIN BUTTON - DARK TEAL GRADIENT
+================================== */
+
+/* JK LOGIN BUTTON - SOLID TEAL */
+
+body.jk-login-page .jk-login-container .jk-login-button{
+    display: block;
+    width: 100%;
+    padding: 14px 20px;
+
+    background: #004052ff !important;
+    background-image: none !important;
+
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 8px;
+
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.3s ease;
+}
+
+/* Hover */
+body.jk-login-page .jk-login-container .jk-login-button:hover {
+    background: rgb(0, 138, 176) !important;
+    background-image: none !important;
+}
+
+/* Click */
+body.jk-login-page .jk-login-container .jk-login-button:active {
+    background: #00303dff !important;
+}
+
+/* ==================================
+   SCPS SIDEBAR - SOLID DARK TEAL
+================================== */
+
+.sidebar {
+    background: #004052ff !important;
+    background-image: none !important;
+}
+
+/* Sidebar links */
+.sidebar a {
+    color: #ffffff !important;
+}
+
+/* Hover effect */
+.sidebar a:hover {
+    background: #005066ff !important;
+    color: #ffffff !important;
+}
+
+/* Active sidebar link */
+.sidebar a.active {
+    background: #00303dff !important;
+    color: #ffffff !important;
+}
+
+/* Sidebar headings and text */
+.sidebar h1,
+.sidebar h2,
+.sidebar h3,
+.sidebar p,
+.sidebar span {
+    color: #ffffff;
+}
+
+/* ==================================
+   FIXED SIDEBAR - NO SCROLL
+================================== */
+
+.sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: 250px;
+
+    overflow-y: hidden !important;
+    overflow-x: hidden !important;
+
+    background: #004052ff !important;
+    z-index: 1000;
+}
+
+.main-content {
+    margin-left: 250px;
+}
+
+/* ==================================
+   SIDEBAR - REDUCE MENU SPACING
+================================== */
+
+.sidebar {
+    gap: 5px !important;
+}
+
+.sidebar a {
+    margin-bottom: 3px !important;
+    padding: 10px 15px !important;
+    line-height: 1.3;
+}
+
+/* If menu items are inside a list */
+.sidebar ul {
+    gap: 5px !important;
+    padding: 0;
+}
+
+.sidebar li {
+    margin-bottom: 3px !important;
+}
+
+/* =========================================
+   GLOBAL SCPS BUTTON THEME — TEAL
+========================================= */
+
+/* All buttons */
+button,
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+.btn,
+.button,
+.cctv-button {
+    background: #004052ff !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    border: 1px solid #004052ff !important;
+}
+
+/* Hover */
+button:hover,
+input[type="button"]:hover,
+input[type="submit"]:hover,
+input[type="reset"]:hover,
+.btn:hover,
+.button:hover,
+.cctv-button:hover {
+    background: #005066ff !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    border-color: #005066ff !important;
+}
+
+/* Active / clicked */
+button:active,
+input[type="button"]:active,
+input[type="submit"]:active,
+input[type="reset"]:active,
+.btn:active,
+.button:active {
+    background: #00303dff !important;
+    color: #ffffff !important;
+}
+
+/* Disabled buttons */
+button:disabled,
+input[type="button"]:disabled,
+input[type="submit"]:disabled,
+.btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* LOGOUT BUTTON - MATCH SIDEBAR MENU STYLE */
+
+.logout-button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 14px 20px;
+    margin: 4px 0;
+
+    background: #4f000b !important;
+    color: #ffffff !important;
+
+    border: none !important;
+    border-radius: 10px;
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.logout-button:hover {
+    background: rgba(190, 55, 65, 0.30) !important;
+    border-left-color: #e07880 !important;
+}
+
+.logout-button:active {
+    background: rgba(190, 55, 65, 0.40) !important;
+}
+
+/* =====================================
+   CLAMPING QUICK NAVIGATION
+===================================== */
+
+.clamping-navigation {
+    display: flex;
+    gap: 12px;
+    margin: 25px 0;
+    flex-wrap: wrap;
+}
+
+.clamping-nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 13px 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #334155;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.clamping-nav-btn:hover {
+    transform: translateY(-2px);
+    border-color: #cbd5e1;
+    background: #f8fafc;
+}
+
+.pending-nav:hover {
+    color: #d97706;
+    border-color: #f59e0b;
+}
+
+.active-nav:hover {
+    color: #2563eb;
+    border-color: #3b82f6;
+}
+
+.released-nav:hover {
+    color: #059669;
+    border-color: #10b981;
+}
+
+.nav-count {
+    min-width: 23px;
+    height: 23px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+.clamping-panel {
+    scroll-margin-top: 20px;
+}
+
+@media (max-width: 650px) {
+    .clamping-navigation {
+        flex-direction: column;
+    }
+
+    .clamping-nav-btn {
+        justify-content: space-between;
+    }
+}

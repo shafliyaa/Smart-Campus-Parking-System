@@ -26,7 +26,7 @@
                 <span>▦</span> Dashboard
             </a>
 
-            <a href="/occupancy">
+            <a href="{{ url_for('campus_map_page', from_page='jk') }}">
                 <span>🅿</span> Parking Occupancy
             </a>
 
@@ -43,6 +43,11 @@
             </a>
             <a href="/cctv"><span>📹</span> CCTV Monitoring</a>
             <a href="{{ url_for('jk_payment') }}"><span>💳</span>Payment Management</a>
+            <form action="{{ url_for('jk_logout') }}" method="POST">
+                <button type="submit" class="logout-button">
+                    <span>↪</span> Log Out
+                </button>
+            </form>
         </div>
 
         <div class="sidebar-footer">

@@ -15,12 +15,8 @@ from computer_vision.live_text_database import (
 
 from vehicle_database import find_registered_vehicle
 
-from departure_monitor import (
-    start_grace_period,
-    monitor_grace_period
-)
-
-from enforcement.parking_rules import check_parking
+from enforcement.cv_integration import record_demo_violation
+from main import monitor_grace_period
 
 from parking_map_module import (
     get_zone_by_camera,
@@ -727,72 +723,40 @@ def run_live_camera(camera_index=0):
                                     # PARKING RULE VALIDATION
                                     # ==========================
 
-                                    parking_status = check_parking(
-                                        vehicle["role"],
-                                        camera_zone_role
-                                    )
+                                    if vehicle["role"] in ("Student", "Staff"):
 
-                                    print(
-                                        "Parking Permission:",
-                                        parking_status
-                                    )
-
-                                    if parking_status == "Violation":
-
-                                        if vehicle["role"] not in (
-                                            "Student",
-                                            "Staff"
+                                        if (
+                                            active_enforcement_plate is not None
+                                            and active_enforcement_plate != plate_candidate
                                         ):
 
                                             print(
-                                                "Unsupported user role. "
-                                                "Enforcement skipped."
-                                            )
-
-                                        elif (
-                                            active_enforcement_plate
-                                            is not None
-                                            and active_enforcement_plate
-                                            != plate_candidate
-                                        ):
-
-                                            print(
-                                                "Another vehicle already "
-                                                "has active enforcement."
+                                                "Another vehicle already has active enforcement."
                                             )
 
                                         else:
 
-                                            enforcement_status = (
-                                                start_grace_period(
-                                                    plate_candidate,
-                                                    vehicle["role"],
-                                                    camera_zone_role,
-                                                    camera_location
-                                                )
+                                            enforcement_status = record_demo_violation(
+                                                plate_candidate,
+                                                vehicle["role"],
+                                                camera_zone_role,
+                                                camera_location
                                             )
 
-                                            print(
-                                                "Grace Period Result:",
+                                            print("Enforcement Result:", enforcement_status)
+
+                                            if (
                                                 enforcement_status
-                                            )
-
-                                            if enforcement_status in (
-                                                "GRACE_PERIOD_STARTED",
-                                                "GRACE_PERIOD_ALREADY_ACTIVE"
+                                                and "10-minute grace period applies"
+                                                in enforcement_status
                                             ):
 
-                                                active_enforcement_plate = (
-                                                    plate_candidate
-                                                )
-
+                                                active_enforcement_plate = plate_candidate
                                                 last_enforcement_monitor = 0
 
                                     else:
 
-                                        print(
-                                            "No enforcement required."
-                                        )
+                                        print("Unsupported user role. Enforcement skipped.")
 
                                 else:
 

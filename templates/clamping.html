@@ -24,12 +24,19 @@
             <p class="menu-label">MAIN MENU</p>
 
             <a href="/jkdashboard"><span>▦</span> Dashboard</a>
-            <a href="/occupancy"><span>🅿</span> Parking Occupancy</a>
+            <a href="{{ url_for('campus_map_page', from_page='jk') }}">
+                <span>🅿</span> Parking Occupancy
+            </a>
             <a href="/grace-periods"><span>◷</span> Grace Period Monitoring</a>
             <a href="/violations"><span>⚠</span> Violation Management</a>
             <a href="/clamping" class="active"><span>🔒</span> Clamping Management</a>
             <a href="/cctv"><span>📹</span> CCTV Monitoring</a>
             <a href="{{ url_for('jk_payment') }}"><span>💳</span>Payment Management</a>
+            <form action="{{ url_for('jk_logout') }}" method="POST">
+                <button type="submit" class="logout-button">
+                    <span>↪</span> Log Out
+                </button>
+            </form>
         </div>
 
         <div class="sidebar-footer">
@@ -61,6 +68,28 @@
             </div>
         </header>
 
+        <!-- Clamping Quick Navigation -->
+        <nav class="clamping-navigation">
+
+            <a href="#pending-clamping" class="clamping-nav-btn pending-nav">
+                <span>◷</span>
+                Pending Clamping
+                <span class="nav-count">{{ pending_vehicles|length }}</span>
+            </a>
+
+            <a href="#currently-clamped" class="clamping-nav-btn active-nav">
+                <span>🔒</span>
+                Currently Clamped
+                <span class="nav-count">{{ clamped_vehicles|length }}</span>
+            </a>
+
+            <a href="#released-vehicles" class="clamping-nav-btn released-nav">
+                <span>✓</span>
+                Released Vehicles
+                <span class="nav-count">{{ released_vehicles|length }}</span>
+            </a>
+
+        </nav>
         <!-- Overview Cards -->
         <section class="clamping-summary">
 
@@ -94,7 +123,7 @@
         </section>
 
         <!-- Pending Clamping -->
-        <section class="clamping-panel">
+        <section class="clamping-panel" id="pending-clamping">
 
             <div class="clamping-section-heading">
                 <div>
@@ -166,7 +195,7 @@
         </section>
 
         <!-- Currently Clamped -->
-        <section class="clamping-panel">
+        <section class="clamping-panel" id="currently-clamped">
 
             <div class="clamping-section-heading">
                 <div>
@@ -258,7 +287,7 @@
         </section>
 
         <!-- Released Vehicles -->
-        <section class="clamping-panel">
+        <section class="clamping-panel" id="released-vehicles">
 
             <div class="clamping-section-heading">
                 <div>

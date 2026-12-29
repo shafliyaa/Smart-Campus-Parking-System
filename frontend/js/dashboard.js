@@ -1,10 +1,9 @@
 
 /* ==================================
-   SCPS DASHBOARD SAMPLE DATA
+   SCPS DASHBOARD PARKING DATA
+   Parking data will be connected to
+   the backend in a later update.
 ================================== */
-
-// Example parking data.
-// These values will eventually come from Person 3's backend.
 
 const parkingData = {
 
@@ -27,11 +26,15 @@ const parkingData = {
 };
 
 
-/* DISPLAY PARKING SPACES */
+/* ==================================
+   DISPLAY PARKING SPACES
+================================== */
 
 function displayParkingSlots(slots, containerId) {
 
     const container = document.getElementById(containerId);
+
+    if (!container) return;
 
     container.innerHTML = "";
 
@@ -68,8 +71,9 @@ function displayParkingSlots(slots, containerId) {
 }
 
 
-
-/* CALCULATE PARKING AVAILABILITY */
+/* ==================================
+   CALCULATE PARKING AVAILABILITY
+================================== */
 
 function updateDashboard() {
 
@@ -108,42 +112,69 @@ function updateDashboard() {
 
 
     // UPDATE OVERALL STATISTICS
-    document.getElementById("totalSpaces").textContent =
-        totalSpaces;
+    const totalSpacesElement = document.getElementById("totalSpaces");
+    const availableSpacesElement = document.getElementById("availableSpaces");
+    const occupiedSpacesElement = document.getElementById("occupiedSpaces");
 
-    document.getElementById("availableSpaces").textContent =
-        availableSpaces;
+    if (totalSpacesElement) {
+        totalSpacesElement.textContent = totalSpaces;
+    }
 
-    document.getElementById("occupiedSpaces").textContent =
-        occupiedSpaces;
+    if (availableSpacesElement) {
+        availableSpacesElement.textContent = availableSpaces;
+    }
+
+    if (occupiedSpacesElement) {
+        occupiedSpacesElement.textContent = occupiedSpaces;
+    }
 
 
     // UPDATE STUDENT PARKING
-    document.getElementById("studentTotal").textContent =
-        studentTotal;
+    const studentTotalElement = document.getElementById("studentTotal");
+    const studentAvailableElement = document.getElementById("studentAvailable");
+    const studentOccupiedElement = document.getElementById("studentOccupied");
+    const studentProgressElement = document.getElementById("studentProgress");
 
-    document.getElementById("studentAvailable").textContent =
-        studentAvailable;
+    if (studentTotalElement) {
+        studentTotalElement.textContent = studentTotal;
+    }
 
-    document.getElementById("studentOccupied").textContent =
-        studentOccupied;
+    if (studentAvailableElement) {
+        studentAvailableElement.textContent = studentAvailable;
+    }
 
-    document.getElementById("studentProgress").style.width =
-        (studentAvailable / studentTotal * 100) + "%";
+    if (studentOccupiedElement) {
+        studentOccupiedElement.textContent = studentOccupied;
+    }
+
+    if (studentProgressElement) {
+        studentProgressElement.style.width =
+            (studentAvailable / studentTotal * 100) + "%";
+    }
 
 
     // UPDATE STAFF PARKING
-    document.getElementById("staffTotal").textContent =
-        staffTotal;
+    const staffTotalElement = document.getElementById("staffTotal");
+    const staffAvailableElement = document.getElementById("staffAvailable");
+    const staffOccupiedElement = document.getElementById("staffOccupied");
+    const staffProgressElement = document.getElementById("staffProgress");
 
-    document.getElementById("staffAvailable").textContent =
-        staffAvailable;
+    if (staffTotalElement) {
+        staffTotalElement.textContent = staffTotal;
+    }
 
-    document.getElementById("staffOccupied").textContent =
-        staffOccupied;
+    if (staffAvailableElement) {
+        staffAvailableElement.textContent = staffAvailable;
+    }
 
-    document.getElementById("staffProgress").style.width =
-        (staffAvailable / staffTotal * 100) + "%";
+    if (staffOccupiedElement) {
+        staffOccupiedElement.textContent = staffOccupied;
+    }
+
+    if (staffProgressElement) {
+        staffProgressElement.style.width =
+            (staffAvailable / staffTotal * 100) + "%";
+    }
 
 
     // PARKING AVAILABILITY INSIGHT
@@ -160,8 +191,12 @@ function updateDashboard() {
             "Both parking zones have the same available spaces.";
     }
 
-    document.getElementById("availabilityInsight").textContent =
-        availabilityMessage;
+    const availabilityInsight =
+        document.getElementById("availabilityInsight");
+
+    if (availabilityInsight) {
+        availabilityInsight.textContent = availabilityMessage;
+    }
 
 
     // PARKING CAPACITY INSIGHT
@@ -178,126 +213,118 @@ function updateDashboard() {
             "Both parking zones have the same total capacity.";
     }
 
-    document.getElementById("capacityInsight").textContent =
-        capacityMessage;
+    const capacityInsight =
+        document.getElementById("capacityInsight");
+
+    if (capacityInsight) {
+        capacityInsight.textContent = capacityMessage;
+    }
 
 }
 
 
-/* DISPLAY REGISTERED USER INFORMATION */
+/* ==================================
+   DISPLAY REGISTERED USER INFORMATION
+================================== */
 
 const savedUser = JSON.parse(localStorage.getItem("scpsUser"));
 
 if (savedUser) {
 
     document.getElementById("userName").textContent =
-        savedUser.name;
+        savedUser.name || "User";
 
     document.getElementById("welcomeName").textContent =
-        savedUser.name.split(" ")[0];
+        savedUser.name
+            ? savedUser.name.split(" ")[0]
+            : "User";
 
     document.getElementById("userRole").textContent =
-        savedUser.role;
+        savedUser.role || "User";
 
     document.getElementById("facultyName").textContent =
-        savedUser.faculty;
+        savedUser.faculty || "No faculty information";
 
 } else {
 
-    document.getElementById("userName").textContent = "Guest User";
-    document.getElementById("welcomeName").textContent = "Guest";
-    document.getElementById("userRole").textContent = "Not logged in";
-    document.getElementById("facultyName").textContent = "No faculty information";
+    document.getElementById("userName").textContent =
+        "Guest User";
+
+    document.getElementById("welcomeName").textContent =
+        "Guest";
+
+    document.getElementById("userRole").textContent =
+        "Not logged in";
+
+    document.getElementById("facultyName").textContent =
+        "No faculty information";
 
 }
-
-document.getElementById("lastUpdated").textContent =
-    "Sample data · Not connected to live camera detection";
 
 
 /* ==================================
-   PARKING STATUS BANNER
+   CHECK VEHICLE REGISTRATION
+   Connect to Flask API
 ================================== */
 
-function setParkingStatus(status) {
+async function checkVehicleRegistration() {
 
-    const banner = document.getElementById("parkingStatusBanner");
-    const icon = document.getElementById("statusBannerIcon");
-    const title = document.getElementById("statusBannerTitle");
-    const message = document.getElementById("statusBannerMessage");
-    const timer = document.getElementById("violationTimer");
-    const payButton = document.getElementById("payNowButton");
-
-    // Reset previous banner styles
-    banner.classList.remove(
-        "status-safe",
-        "status-violation",
-        "status-fee-due"
+    const vehicleAlert = document.getElementById(
+        "vehicleRegistrationAlert"
     );
 
-    // NORMAL PARKING
-    if (status === "safe") {
+    if (!vehicleAlert) return;
 
-        banner.classList.add("status-safe");
+    // Hide alert while checking
+    vehicleAlert.style.display = "none";
 
-        icon.textContent = "✅";
-        title.textContent = "You're parking safely!";
-        message.textContent =
-            "No parking violations detected. Have a great day!";
+    // Only check for logged-in users
+    if (!savedUser) return;
 
-        timer.style.display = "none";
-        payButton.style.display = "none";
+    try {
 
-    }
+        const response = await fetch("/api/my-vehicle", {
+            method: "GET",
+            credentials: "include"
+        });
 
-    // VIOLATION DETECTED
-    else if (status === "violation") {
+        if (response.status === 200) {
 
-        banner.classList.add("status-violation");
+            // User already has a registered vehicle
+            vehicleAlert.style.display = "none";
 
-        icon.textContent = "⚠️";
-        title.textContent = "Parking Violation Detected!";
-        message.textContent =
-            "Your vehicle has been detected in Staff Parking. Please move your vehicle immediately.";
+        } else if (response.status === 404) {
 
-        timer.textContent = "⏱️ Grace period: 10 minutes remaining.";
-        timer.style.display = "block";
+            // User has not registered a vehicle
+            vehicleAlert.style.display = "block";
 
-        payButton.style.display = "none";
+        } else if (response.status === 401) {
 
-    }
+            // Login session is missing or expired
+            vehicleAlert.style.display = "none";
 
-    // 2 MINUTES REMAINING
-    else if (status === "reminder") {
+            console.warn("Vehicle check: User is not logged in.");
 
-        banner.classList.add("status-violation");
+        } else {
 
-        icon.textContent = "⏰";
-        title.textContent = "Urgent Parking Reminder!";
-        message.textContent =
-            "Your vehicle is still in Staff Parking. Please move it now to avoid a parking fee.";
+            // Unexpected response
+            vehicleAlert.style.display = "none";
 
-        timer.textContent = "⚠️ Only 2 minutes remaining!";
-        timer.style.display = "block";
+            console.error(
+                "Vehicle check failed. Status:",
+                response.status
+            );
 
-        payButton.style.display = "none";
+        }
 
-    }
+    } catch (error) {
 
-    // FEE DUE
-    else if (status === "fee") {
+        vehicleAlert.style.display = "none";
 
-        banner.classList.add("status-fee-due");
-
-        icon.textContent = "💳";
-        title.textContent = "Parking Fee Due!";
-        message.textContent =
-            "Your 10-minute grace period has expired. Please proceed with payment.";
-
-        timer.textContent = "Parking violation fee is outstanding.";
-        timer.style.display = "block";
-
-        payButton.style.display = "inline-block";
+        console.error(
+            "Error checking vehicle registration:",
+            error
+        );
 
     }
 
@@ -305,18 +332,74 @@ function setParkingStatus(status) {
 
 
 
-/* PAYMENT PAGE NAVIGATION */
 
-document.getElementById("payNowButton").addEventListener("click", function() {
+/* ==================================
+   CHECK UNPAID VIOLATION
+================================== */
 
-    window.location.href = "payment.html";
+async function checkUnpaidViolation() {
 
-});
+    const payButton = document.getElementById("payNowButton");
+
+    if (!payButton) return;
+
+    // Keep hidden until the backend confirms an unpaid fine
+    payButton.style.display = "none";
+
+    if (!savedUser) return;
+
+    try {
+
+        const response = await fetch("/api/unpaid-violation", {
+            method: "GET",
+            credentials: "include"
+        });
+
+        if (!response.ok) {
+            console.warn("Unable to check unpaid violation.");
+            return;
+        }
+
+        const result = await response.json();
+
+        if (
+            result.status === "SUCCESS" &&
+            result.has_unpaid_violation === true
+        ) {
+            payButton.style.display = "inline-block";
+        }
+
+    } catch (error) {
+
+        console.error("Error checking unpaid violation:", error);
+
+    }
+
+}
 
 
+/* ==================================
+   PAYMENT PAGE NAVIGATION
+================================== */
 
-/* START DASHBOARD */
+const payButton = document.getElementById("payNowButton");
+
+if (payButton) {
+
+    payButton.addEventListener("click", function() {
+        window.location.href = "/payment";
+    });
+
+}
+
+/* ==================================
+   START DASHBOARD
+================================== */
 
 updateDashboard();
+
+checkVehicleRegistration();
+
+checkUnpaidViolation();
 
 console.log("SCPS Dashboard Loaded Successfully");

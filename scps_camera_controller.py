@@ -17,12 +17,7 @@ from computer_vision.live_text_database import (
 )
 
 from vehicle_database import find_registered_vehicle
-from departure_monitor import (
-    start_grace_period,
-    monitor_grace_period
-)
-
-from enforcement.parking_rules import check_parking
+from main import monitor_grace_period
 
 from parking_map_module import (
     get_zone_by_camera,
@@ -227,6 +222,34 @@ class MockParkingOccupancyTracker:
                 self.status = "OCCUPANCY_PENDING"
 
         else:
+        
+            self.present_count = 0
+
+            if self.vehicle_previously_confirmed:
+
+                self.absence_count += 1
+
+                if (
+                    self.absence_count
+                    >= self.required_absent_observations
+                ):
+
+                    self.absence_count = (
+                        self.required_absent_observations
+                    )
+
+                    self.status = "AVAILABLE"
+
+                else:
+
+                    self.status = "DEPARTURE_PENDING"
+
+            elif self.status == "OCCUPANCY_PENDING":
+
+                self.status = "UNKNOWN"
+                self.absence_count = 0
+
+        '''else:
 
             self.present_count = 0
 
@@ -264,7 +287,8 @@ class MockParkingOccupancyTracker:
 
                 self.status = "UNKNOWN"
 
-                self.absence_count = 0
+                self.absence_count = 0'''
+            
 
             # UNKNOWN remains UNKNOWN until a vehicle
             # is confirmed present.
