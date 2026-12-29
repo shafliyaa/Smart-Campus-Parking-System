@@ -2225,6 +2225,99 @@ def jk_violation_alerts():
         cursor.close()
         db.close()
 
+@app.route("/api/violation-stats")
+def violation_stats():
+    db = connect_db()
+    cursor = db.cursor()
+
+    try:
+        cursor.execute("""
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN violation_status = 'Pending' THEN 1 ELSE 0 END) AS pending,
+                SUM(CASE WHEN violation_status = 'Clamped' THEN 1 ELSE 0 END) AS clamped,
+                SUM(CASE WHEN violation_status = 'Released' THEN 1 ELSE 0 END) AS released
+            FROM parking_violations
+        """)
+
+        result = cursor.fetchone()
+
+        return jsonify({
+            "total": result[0] or 0,
+            "pending": result[1] or 0,
+            "clamped": result[2] or 0,
+            "released": result[3] or 0
+        })
+
+    finally:
+        cursor.close()
+        db.close()
+
+@app.route("/api/violations-data")
+@admin_required
+def get_violations_data():
+
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT
+                v.violation_id,
+                v.plate_number,
+                v.user_role,
+                v.parking_zone,
+                v.violation_type,
+                v.violation_time,
+                v.violation_status,
+                v.fine_amount,
+                v.clamped_at,
+                v.released_at,
+
+                COALESCE((
+                    SELECT SUM(vp.points)
+                    FROM violation_penalties vp
+                    WHERE vp.violation_id = v.violation_id
+                ), 0) AS demerit_points,
+
+                CASE
+                    WHEN EXISTS (
+                        SELECT 1
+                        FROM fine_payments fp
+                        WHERE fp.violation_id = v.violation_id
+                        AND fp.payment_status = 'Paid'
+                    )
+                    THEN 'Paid'
+                    ELSE 'Unpaid'
+                END AS payment_status
+
+            FROM parking_violations v
+            ORDER BY v.violation_time DESC
+        """)
+
+        records = cursor.fetchall()
+
+        return jsonify({
+            "violations": records,
+            "total": len(records),
+            "pending": sum(
+                1 for v in records
+                if v["violation_status"] == "Pending"
+            ),
+            "clamped": sum(
+                1 for v in records
+                if v["violation_status"] == "Clamped"
+            ),
+            "released": sum(
+                1 for v in records
+                if v["violation_status"] == "Released"
+            )
+        })
+
+    finally:
+        cursor.close()
+        db.close()
+        
 @app.route("/jk-logout", methods=["POST"])
 @admin_required
 def jk_logout():

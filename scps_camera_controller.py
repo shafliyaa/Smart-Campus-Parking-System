@@ -17,7 +17,8 @@ from computer_vision.live_text_database import (
 )
 
 from vehicle_database import find_registered_vehicle
-from main import monitor_grace_period
+
+from main import enforce_parking, monitor_grace_period
 
 from parking_map_module import (
     get_zone_by_camera,
@@ -961,39 +962,18 @@ def run_live_camera(camera_index=0):
                                         print("Parking plate update failed:", error)
 
                                 # Apply the same parking rules to all three roles.
-                                parking_status = check_parking(
+                                enforcement_status = enforce_parking(
+                                    plate_candidate,
                                     user_role,
-                                    camera_zone_role
+                                    camera_zone_role,
+                                    camera_location
                                 )
 
-                                print("Parking Permission:", parking_status)
+                                print("Enforcement Result:", enforcement_status)
 
-                                if parking_status == "Violation":
-
-                                    if (
-                                        active_enforcement_plate is not None
-                                        and active_enforcement_plate != plate_candidate
-                                    ):
-                                        print(
-                                            "Another vehicle already has active enforcement."
-                                        )
-
-                                    else:
-                                        enforcement_status = start_grace_period(
-                                            plate_candidate,
-                                            user_role,
-                                            camera_zone_role,
-                                            camera_location
-                                        )
-
-                                        print("Grace Period Result:", enforcement_status)
-
-                                        if enforcement_status in (
-                                            "GRACE_PERIOD_STARTED",
-                                            "GRACE_PERIOD_ALREADY_ACTIVE"
-                                        ):
-                                            active_enforcement_plate = plate_candidate
-                                            last_enforcement_monitor = 0
+                                if enforcement_status.startswith("Parking Violation!"):
+                                    active_enforcement_plate = plate_candidate
+                                    last_enforcement_monitor = 0
 
                                 else:
                                     print("No enforcement required.")

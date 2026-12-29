@@ -1,4 +1,4 @@
-from enforcement.cv_integration import record_demo_violation
+from enforcement.cv_integration import record_violation
 from enforcement.violations import view_violations
 
 # Sample demo data
@@ -20,7 +20,7 @@ demo_data = [
 # Record demo violations
 for data in demo_data:
     try:
-        record_demo_violation(
+        record_violation(
             data["demo_vehicle_id"],
             data["slot_id"]
         )
