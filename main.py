@@ -22,39 +22,11 @@ def start_grace_period(plate_number, role, zone, location=None):
     existing_record = cursor.fetchone()
 
     if existing_record:
-        existing_zone = existing_record[2]
-
-        if existing_zone == zone:
-            print("Vehicle already has an active grace period in this zone.")
-
-        else:
-            cursor.execute(
-                """UPDATE grace_periods
-                   SET start_time = %s,
-                       user_role = %s,
-                       parking_zone = %s,
-                       parking_location = %s,
-                       final_warning_sent = %s
-                   WHERE plate_number = %s""",
-                (curr_time, role, zone, location, False, plate_number)
-            )
-
-            db.commit()
-
-            grace_periods[plate_number] = {
-                "start_time": curr_time,
-                "role": role,
-                "zone": zone,
-                "location": location,
-                "final_warning_sent": False
-            }
-
-            print(
-                f"WARNING: Vehicle {plate_number} has entered "
-                "a different restricted zone. "
-                "New 10-minute grace period started."
-            )
-
+        print("Vehicle already has an active grace period in this zone.")
+        cursor.close()
+        db.close()
+        return "GRACE_PERIOD_ALREADY_ACTIVE"
+    
     else:
         cursor.execute("""
             INSERT INTO grace_periods
@@ -80,6 +52,7 @@ def start_grace_period(plate_number, role, zone, location=None):
 
     cursor.close()
     db.close()
+    return "GRACE_PERIOD_STARTED"
 
 
 
@@ -295,6 +268,11 @@ def monitor_grace_period(plate_number, vehicle_present=True):
     if result == "Expired":
         enforce_grace_parking(plate_number)
         return "VIOLATION_RECORDED"
+
+    if (
+        grace_periods[plate_number]["final_warning_sent"]
+    ):
+        return "FINAL_WARNING"
 
     return "GRACE_PERIOD_ACTIVE"
 
