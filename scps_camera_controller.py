@@ -990,7 +990,7 @@ def run_live_camera(camera_index=0):
                                             plate_number=plate_candidate,
                                             movement_type="ENTRY",
                                             confidence=confidence,
-                                            recording_id=None
+                                            
                                         )
 
                                         tracked_slot_plate = plate_candidate
