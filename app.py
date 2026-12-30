@@ -24,7 +24,12 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from computer_vision.synthetic_format import validate_synthetic_format
-from main import enforce_parking, load_grace_periods, automatic_grace_monitor
+from main import (
+    enforce_parking,
+    load_grace_periods,
+    automatic_grace_monitor,
+    DEMO_MODE
+)
 from database import connect_db
 from enforcement.violations import update_violations, delete_violation
 from parking_map_module import (
@@ -466,7 +471,8 @@ def grace_periods_page():
     for row in records:
 
         elapsed = datetime.now() - row["start_time"]
-        remaining = timedelta(minutes=10) - elapsed
+        grace_minutes = 2 if DEMO_MODE else 10
+        remaining = timedelta(minutes=grace_minutes) - elapsed
 
         total_seconds = max(0, int(remaining.total_seconds()))
         print("Plate:", row["plate_number"])
@@ -507,7 +513,8 @@ def grace_periods_data():
     for row in records:
 
         elapsed = datetime.now() - row["start_time"]
-        remaining = timedelta(minutes=10) - elapsed
+        grace_minutes = 2 if DEMO_MODE else 10
+        remaining = timedelta(minutes=grace_minutes) - elapsed
 
         total_seconds = max(0, int(remaining.total_seconds()))
 

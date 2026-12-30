@@ -4,10 +4,7 @@ import queue
 import threading
 from datetime import datetime
 from pathlib import Path
-from cctv.movement_database import (
-    save_vehicle_movement_event,
-    attach_recording_to_movement_events
-)
+
 from computer_vision.live_text_ocr import recognize_camera_text
 from computer_vision.vehicle_detection import detect_vehicles
 from computer_vision.plate_detection import detect_number_plates
@@ -19,10 +16,7 @@ from computer_vision.live_vehicle_database import (
 from computer_vision.live_text_database import (
     save_live_text
 )
-from main import (
-    start_grace_period,
-    monitor_grace_period
-)
+
 from vehicle_database import find_registered_vehicle
 
 from main import enforce_parking, monitor_grace_period
@@ -35,8 +29,6 @@ from parking_map_module import (
 from cctv.video_recorder import convert_to_h264
 from cctv.recording_database import save_recording
 
-from enforcement.violations import record_violation
-from enforcement.parking_rules import check_parking
 
 # ==================================================
 # CAMERA CONFIGURATION
@@ -103,6 +95,7 @@ MOCK_CAMERA_SLOTS = {
     }
 }
 
+completed_enforcement_plates = set()
 
 def select_mock_camera_slot():
 
@@ -185,42 +178,38 @@ class MockParkingOccupancyTracker:
     def __init__(
         self,
         required_present_observations=3,
-        departure_confirmation_seconds=30
+        required_absent_observations=5
     ):
 
         self.required_present_observations = (
             required_present_observations
         )
 
-        self.departure_confirmation_seconds = (
-            departure_confirmation_seconds
+        self.required_absent_observations = (
+            required_absent_observations
         )
 
         self.status = "UNKNOWN"
 
         self.present_count = 0
-        self.absence_started_monotonic = None
-        self.absence_started_datetime = None
+        self.absence_count = 0
 
         self.vehicle_previously_confirmed = False
 
     def update(self, detections, observation_valid=True):
 
-        # A failed inference must not count as absence.
+        # Invalid YOLO inference is not evidence
+        # of vehicle presence or departure.
+
         if not observation_valid:
             return self.get_status()
-
-        now_monotonic = time.monotonic()
-        now_datetime = datetime.now()
 
         vehicle_present = len(detections) > 0
 
         if vehicle_present:
 
             self.present_count += 1
-
-            self.absence_started_monotonic = None
-            self.absence_started_datetime = None
+            self.absence_count = 0
 
             if (
                 self.present_count
@@ -228,79 +217,119 @@ class MockParkingOccupancyTracker:
             ):
 
                 self.status = "OCCUPIED"
+
                 self.vehicle_previously_confirmed = True
 
             else:
+
                 self.status = "OCCUPANCY_PENDING"
 
         else:
-
+        
             self.present_count = 0
 
             if self.vehicle_previously_confirmed:
 
-                if self.absence_started_monotonic is None:
-
-                    self.absence_started_monotonic = now_monotonic
-                    self.absence_started_datetime = now_datetime
-
-                absence_duration = (
-                    now_monotonic
-                    - self.absence_started_monotonic
-                )
+                self.absence_count += 1
 
                 if (
-                    absence_duration
-                    >= self.departure_confirmation_seconds
+                    self.absence_count
+                    >= self.required_absent_observations
                 ):
+
+                    self.absence_count = (
+                        self.required_absent_observations
+                    )
 
                     self.status = "AVAILABLE"
 
                 else:
+
                     self.status = "DEPARTURE_PENDING"
 
             elif self.status == "OCCUPANCY_PENDING":
 
                 self.status = "UNKNOWN"
+                self.absence_count = 0
+
+        '''else:
+
+            self.present_count = 0
+
+            if self.status == "OCCUPIED":
+
+                self.absence_count += 1
+
+                if (
+                    self.absence_count
+                    >= self.required_absent_observations
+                ):
+
+                    self.absence_count = (
+                        self.required_absent_observations
+                    )
+
+                    self.status = "AVAILABLE"
+
+            elif self.status == "DEPARTURE_PENDING":
+
+                self.absence_count += 1
+
+                if (
+                    self.absence_count
+                    >= self.required_absent_observations
+                ):
+
+                    self.absence_count = (
+                        self.required_absent_observations
+                    )
+
+                    self.status = "AVAILABLE"
+
+            elif self.status == "OCCUPANCY_PENDING":
+
+                self.status = "UNKNOWN"
+
+                self.absence_count = 0'''
+            
+
+            # UNKNOWN remains UNKNOWN until a vehicle
+            # is confirmed present.
+
+        if (
+            self.status == "OCCUPIED"
+            and self.absence_count > 0
+        ):
+
+            self.status = "DEPARTURE_PENDING"
 
         return self.get_status()
 
     def get_status(self):
 
-        absence_duration = 0
-
-        if self.absence_started_monotonic is not None:
-
-            absence_duration = (
-                time.monotonic()
-                - self.absence_started_monotonic
-            )
-
         return {
             "status": self.status,
+
             "present_count": self.present_count,
-            "absence_seconds": round(absence_duration, 1),
+
+            "absence_count": self.absence_count,
+
             "vehicle_previously_confirmed": (
                 self.vehicle_previously_confirmed
             ),
+
             "departure_confirmed": (
                 self.status == "AVAILABLE"
                 and self.vehicle_previously_confirmed
-            ),
-            "departure_event_time": self.absence_started_datetime
+            )
         }
+
 
 # ==================================================
 # MAIN CAMERA FUNCTION
 # ==================================================
 
 def run_live_camera(camera_index=0):
-
-    # Movement tracking for this camera session.
-    tracked_slot_plate = None
-    tracked_slot_confidence = None
-
-    movement_event_ids = []
 
     # ----------------------------------------------
     # SELECT MOCK PARKING SLOT
@@ -471,19 +500,17 @@ def run_live_camera(camera_index=0):
     candidate_observations = {}
 
     # ----------------------------------------------
-    # VEHICLE MOVEMENT TRACKING
-    # ----------------------------------------------
-
-    tracked_slot_plate = None
-    tracked_slot_plate_confidence = None
-
-    # ----------------------------------------------
     # PARKING MAP TRACKING
     # ----------------------------------------------
 
     occupancy_tracker = MockParkingOccupancyTracker(
-        required_present_observations=3,
-        departure_confirmation_seconds=20
+        required_present_observations=(
+            OCCUPANCY_REQUIRED_OBSERVATIONS
+        ),
+
+        required_absent_observations=(
+            DEPARTURE_REQUIRED_OBSERVATIONS
+        )
     )
 
     # None means this session has not yet established
@@ -630,102 +657,16 @@ def run_live_camera(camera_index=0):
                     observation_valid=inference_valid
                 )
 
+                if occupancy_result["departure_confirmed"]:
 
-                # ======================================
-                # VEHICLE DEPARTURE MONITORING
-                # Runs independently of OCR
-                # ======================================
-
-                if (
-                    inference_valid
-                    and occupancy_result["departure_confirmed"]
-                ):
-
-                    print("\n===== VEHICLE DEPARTURE CONFIRMED =====")
-
-                    departure_time = (
-                        occupancy_result["departure_event_time"]
-                        or datetime.now()
-                    )
-
-                    # Save EXIT movement event
-                    if tracked_slot_plate is not None:
-
-                        try:
-                            movement_id = save_vehicle_movement_event(
-                                camera_id=CAMERA_ID,
-                                plate_number=tracked_slot_plate,
-                                movement_type="EXIT",
-                                confidence=tracked_slot_confidence,
-                                event_time=departure_time
-                            )
-
-                            movement_event_ids.append(movement_id)
-
-                            print("Vehicle EXIT recorded.")
-                            print("Plate:", tracked_slot_plate)
-                            print("Movement Event ID:", movement_id)
-                            print("Departure timestamp:", departure_time)
-
-                            tracked_slot_plate = None
-                            tracked_slot_confidence = None
-
-                        except Exception as error:
-                            print("EXIT movement save failed:", error)
-
-                    else:
-                        print("Departure confirmed, but no tracked plate was available.")
-
-                    # Cancel active Student grace period
-                    if active_enforcement_plate is not None:
-
-                        enforcement_status = monitor_grace_period(
-                            active_enforcement_plate,
-                            False
-                        )
+                    if completed_enforcement_plates:
 
                         print(
-                            "Grace Period Cancelled:",
-                            active_enforcement_plate,
-                            enforcement_status
+                            "Confirmed vehicle departure. "
+                            "Resetting completed enforcement records."
                         )
 
-                        active_enforcement_plate = None
-                        last_enforcement_monitor = 0
-
-                
-                    elif active_enforcement_plate is not None:
-
-                        current_time = time.monotonic()
-
-                        if (
-                            current_time - last_enforcement_monitor
-                            >= ENFORCEMENT_MONITOR_INTERVAL
-                        ):
-
-                            enforcement_status = monitor_grace_period(
-                                active_enforcement_plate,
-                                True
-                            )
-
-                            last_enforcement_monitor = current_time
-
-                            print(
-                                "Grace Period Monitoring:",
-                                active_enforcement_plate,
-                                enforcement_status
-                            )
-
-                            if enforcement_status in (
-                                "VIOLATION_RECORDED",
-                                "NO_ACTIVE_GRACE_PERIOD",
-                                "DEPARTURE_DETECTED"
-                            ):
-
-                                active_enforcement_plate = None
-                                last_enforcement_monitor = 0
-
-
+                        completed_enforcement_plates.clear()
 
                 if inference_valid:
 
@@ -735,8 +676,7 @@ def run_live_camera(camera_index=0):
                         "| Present:",
                         occupancy_result["present_count"],
                         "| Absence:",
-                        occupancy_result["absence_seconds"],
-                        "seconds"
+                        occupancy_result["absence_count"]
                     )
 
                 # ==================================
@@ -976,56 +916,6 @@ def run_live_camera(camera_index=0):
                             )
 
                             # ==================================
-                            # RECORD VEHICLE ENTRY
-                            # ==================================
-
-                            if occupancy_result["status"] == "OCCUPIED":
-
-                                if tracked_slot_plate is None:
-
-                                    try:
-
-                                        movement_id = save_vehicle_movement_event(
-                                            camera_id=CAMERA_ID,
-                                            plate_number=plate_candidate,
-                                            movement_type="ENTRY",
-                                            confidence=confidence,
-                                            
-                                        )
-
-                                        tracked_slot_plate = plate_candidate
-                                        tracked_slot_confidence = confidence
-                                        movement_event_ids.append(movement_id)
-
-                                        print(
-                                            "Vehicle ENTRY recorded.",
-                                            "Event ID:",
-                                            movement_id
-                                        )
-
-                                    except Exception as error:
-
-                                        print(
-                                            "Vehicle ENTRY database save failed:",
-                                            error
-                                        )
-
-                                elif tracked_slot_plate == plate_candidate:
-
-                                    print(
-                                        "Vehicle already tracked. "
-                                        "Duplicate ENTRY skipped."
-                                    )
-
-                                else:
-
-                                    print(
-                                        "Another plate is already associated "
-                                        "with this camera's occupied slot:",
-                                        tracked_slot_plate
-                                    )
-
-                            # ==================================
                             # SAVE OCR DATABASE RECORD
                             # ==================================
 
@@ -1094,82 +984,29 @@ def run_live_camera(camera_index=0):
                                     except Exception as error:
                                         print("Parking plate update failed:", error)
 
-                                
-                                    # ==========================================
-                                    # PARKING RULES AND ENFORCEMENT
-                                    # ==========================================
-
-                                    parking_status = check_parking(
-                                        user_role,
-                                        camera_zone_role
+                                # Apply the same parking rules to all three roles.
+                                if plate_candidate in completed_enforcement_plates:
+                                    print(
+                                        "Enforcement already completed for this vehicle. "
+                                        "Waiting for confirmed departure."
                                     )
 
-                                    print("Parking Permission:", parking_status)
+                                else:
+                                    enforcement_status = enforce_parking(
+                                        plate_candidate,
+                                        user_role,
+                                        camera_zone_role,
+                                        camera_location
+                                    )
 
-                                    if parking_status == "Violation":
+                                    print("Enforcement Result:", enforcement_status)
 
-                                        # Only registered Students receive grace periods.
-                                        if user_role == "Student" and vehicle is not None:
+                                    if enforcement_status.startswith("Parking Violation!"):
+                                        active_enforcement_plate = plate_candidate
+                                        last_enforcement_monitor = 0
 
-                                            try:
-                                                enforcement_status = start_grace_period(
-                                                    plate_candidate,
-                                                    user_role,
-                                                    camera_zone_role,
-                                                    camera_location
-                                                )
-
-                                                print(
-                                                    "Student Grace Period:",
-                                                    enforcement_status
-                                                )
-
-                                                # The current main.py function may return None
-                                                # because it does not return a status string.
-                                                if enforcement_status in (
-                                                    "GRACE_PERIOD_STARTED",
-                                                    "GRACE_PERIOD_ALREADY_ACTIVE"
-                                                ) or enforcement_status is None:
-
-                                                    active_enforcement_plate = plate_candidate
-                                                    last_enforcement_monitor = time.monotonic()
-
-                                                    print(
-                                                        "Student grace monitoring activated:",
-                                                        plate_candidate
-                                                    )
-
-                                            except Exception as error:
-                                                print(
-                                                    "Student grace period failed:",
-                                                    error
-                                                )
-
-                                        else:
-
-                                            # Visitors and other non-Student roles do not
-                                            # receive grace periods.
-                                            try:
-                                                record_violation(
-                                                    plate_candidate,
-                                                    user_role,
-                                                    camera_zone_role,
-                                                    camera_location,
-                                                    "Unauthorized parking"
-                                                )
-
-                                                print(
-                                                    "Immediate violation recorded:",
-                                                    plate_candidate,
-                                                    "| Role:",
-                                                    user_role
-                                                )
-
-                                            except Exception as error:
-                                                print(
-                                                    "Immediate violation database save failed:",
-                                                    error
-                                                )
+                                    elif "Visitor parking violation" in enforcement_status:
+                                        completed_enforcement_plates.add(plate_candidate)
 
                                     else:
                                         print("No enforcement required.")
@@ -1177,119 +1014,96 @@ def run_live_camera(camera_index=0):
                             except Exception as error:
                                 print("Vehicle/enforcement processing failed:", error)
 
-
-                            except Exception as error:
-
-                                print(
-                                    "Vehicle/enforcement processing failed:",
-                                    error
-                                )
-
                             print("============================\n")
 
-                        # ======================================
-                        # VEHICLE DEPARTURE MONITORING
-                        # ======================================
+                # ======================================
+                # GRACE PERIOD MONITORING
+                # ======================================
 
-                        if occupancy_result["departure_confirmed"]:
+                if active_enforcement_plate is not None:
 
-                            print("\n===== VEHICLE DEPARTURE CONFIRMED =====")
+                    current_time = time.monotonic()
 
-                            departure_time = (
-                                occupancy_result["departure_event_time"]
-                                or datetime.now()
+                    # ----------------------------------
+                    # CONFIRMED DEPARTURE
+                    # ----------------------------------
+
+                    if occupancy_result["departure_confirmed"]:
+
+                        print(
+                            "\n===== DEPARTURE CONFIRMED ====="
+                        )
+
+                        enforcement_status = monitor_grace_period(
+                            active_enforcement_plate,
+                            False
+                        )
+
+                        print(
+                            "Enforcement Result:",
+                            enforcement_status
+                        )
+
+                        active_enforcement_plate = None
+
+                        last_enforcement_monitor = 0
+
+                    # ----------------------------------
+                    # CONTINUE GRACE PERIOD MONITORING
+                    # ----------------------------------
+
+                    elif (
+                        inference_valid
+                        and current_time
+                        - last_enforcement_monitor
+                        >= ENFORCEMENT_MONITOR_INTERVAL
+                    ):
+
+                        enforcement_status = monitor_grace_period(
+                            active_enforcement_plate,
+                            True
+                        )
+
+                        last_enforcement_monitor = current_time
+
+                        print(
+                            "Enforcement Monitoring:",
+                            active_enforcement_plate,
+                            enforcement_status
+                        )
+
+                        if enforcement_status == "VIOLATION_RECORDED":
+
+                            completed_enforcement_plates.add(active_enforcement_plate)
+
+                            print(
+                                "Vehicle enforcement completed. "
+                                "Waiting for confirmed departure before allowing new enforcement."
                             )
 
-                            # ----------------------------------
-                            # SAVE EXIT MOVEMENT
-                            # ----------------------------------
+                            active_enforcement_plate = None
+                            last_enforcement_monitor = 0
 
-                            if tracked_slot_plate is not None:
+                        elif enforcement_status == "NO_ACTIVE_GRACE_PERIOD":
 
-                                try:
+                            completed_enforcement_plates.add(active_enforcement_plate)
 
-                                    movement_id = save_vehicle_movement_event(
-                                        camera_id=CAMERA_ID,
-                                        plate_number=tracked_slot_plate,
-                                        movement_type="EXIT",
-                                        confidence=tracked_slot_confidence,
-                                        event_time=departure_time
-                                    )
+                            print(
+                                "Grace period already ended. "
+                                "Blocking repeat enforcement until departure."
+                            )
 
-                                    movement_event_ids.append(movement_id)
+                            active_enforcement_plate = None
+                            last_enforcement_monitor = 0
 
-                                    print("Vehicle EXIT recorded.")
-                                    print("Plate:", tracked_slot_plate)
-                                    print("Movement Event ID:", movement_id)
-                                    print("Departure timestamp:", departure_time)
+                        elif enforcement_status in (
+                            "ENFORCEMENT_ALREADY_PENDING",
+                            "VEHICLE_NOT_REGISTERED",
+                            "DEPARTURE_DETECTED"
+                        ):
 
-                                    tracked_slot_plate = None
-                                    tracked_slot_confidence = None
-
-                                except Exception as error:
-
-                                    print("EXIT movement save failed:", error)
-
-                            else:
-
-                                print(
-                                    "Departure confirmed, but no plate was "
-                                    "associated with this parking session."
-                                )
-
-                            # ----------------------------------
-                            # END STUDENT GRACE PERIOD
-                            # ----------------------------------
-
-                            if active_enforcement_plate is not None:
-
-                                enforcement_status = monitor_grace_period(
-                                    active_enforcement_plate,
-                                    False
-                                )
-
-                                print("Grace Period Result:", enforcement_status)
-
-                                active_enforcement_plate = None
-                                last_enforcement_monitor = 0
-
-
-                        
-                            # ======================================
-                            # CONTINUE STUDENT GRACE MONITORING
-                            # ======================================
-
-                            elif active_enforcement_plate is not None:
-
-                                current_time = time.monotonic()
-
-                                if (
-                                    current_time - last_enforcement_monitor
-                                    >= ENFORCEMENT_MONITOR_INTERVAL
-                                ):
-
-                                    enforcement_status = monitor_grace_period(
-                                        active_enforcement_plate,
-                                        True
-                                    )
-
-                                    last_enforcement_monitor = current_time
-
-                                    print(
-                                        "Grace Period Monitoring:",
-                                        active_enforcement_plate,
-                                        enforcement_status
-                                    )
-
-                                    if enforcement_status in (
-                                        "VIOLATION_RECORDED",
-                                        "NO_ACTIVE_GRACE_PERIOD",
-                                        "DEPARTURE_DETECTED"
-                                    ):
-                                        active_enforcement_plate = None
-                                        last_enforcement_monitor = 0
-
-
+                            active_enforcement_plate = None
+                            last_enforcement_monitor = 0
             # ======================================
             # DRAW VEHICLE BOUNDING BOXES
             # ======================================
@@ -1555,27 +1369,6 @@ def run_live_camera(camera_index=0):
 
             print("\nUploading CCTV recording to TiDB...")
             recording_id = save_recording(recording_info)
-
-            if recording_id is not None:
-
-                try:
-
-                    updated_count = attach_recording_to_movement_events(
-                        movement_event_ids,
-                        recording_id
-                    )
-
-                    print(
-                        "Movement events linked to CCTV recording:",
-                        updated_count
-                    )
-
-                except Exception as error:
-
-                    print(
-                        "Unable to link movement events to recording:",
-                        error
-                    )
 
             if recording_id is not None:
                 print("\nCCTV recording stored successfully.")

@@ -9,6 +9,7 @@ __pycache__/
 # Virtual environments
 .venv/
 venv/
+venv312/
 
 # Test and temporary files
 .pytest_cache/
@@ -18,12 +19,5 @@ venv/
 .vscode/
 .idea/
 
-venv/
-.venv/
-__pycache__/
-*.pyc
-.env
-
-__pycache__/
-*.py[cod]recordings/pending_upload/ 
-recordings/pending_upload/ 
+# Generated camera recordings
+recordings/pending_upload/
