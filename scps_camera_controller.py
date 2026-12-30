@@ -4,6 +4,7 @@ import queue
 import threading
 from datetime import datetime
 from pathlib import Path
+from database import connect_db
 
 from computer_vision.live_text_ocr import recognize_camera_text
 from computer_vision.vehicle_detection import detect_vehicles
@@ -33,6 +34,120 @@ from cctv.recording_database import save_recording
 # ==================================================
 # CAMERA CONFIGURATION
 # ==================================================
+
+
+# ==========================================
+# VEHICLE MOVEMENT DATABASE
+# ==========================================
+
+def save_vehicle_movement_event(
+    camera_id,
+    plate_number,
+    movement_type,
+    confidence=None,
+    event_time=None,
+    recording_id=None
+):
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+
+        if db is None:
+            raise ConnectionError("Database connection failed.")
+
+        cursor = db.cursor()
+
+        if event_time is None:
+            event_time = datetime.now()
+
+        cursor.execute(
+            """
+            INSERT INTO vehicle_movement_events (
+                camera_id,
+                plate_number,
+                movement_type,
+                event_time,
+                confidence,
+                recording_id
+            )
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (
+                camera_id,
+                plate_number,
+                movement_type,
+                event_time,
+                confidence,
+                recording_id
+            )
+        )
+
+        movement_id = cursor.lastrowid
+        db.commit()
+
+        return movement_id
+
+    except Exception:
+        if db is not None:
+            db.rollback()
+        raise
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if db is not None:
+            db.close()
+
+
+def attach_recording_to_movement_events(
+    movement_event_ids,
+    recording_id
+):
+    if not movement_event_ids:
+        return 0
+
+    db = None
+    cursor = None
+
+    try:
+        db = connect_db()
+
+        if db is None:
+            raise ConnectionError("Database connection failed.")
+
+        cursor = db.cursor()
+
+        placeholders = ", ".join(
+            ["%s"] * len(movement_event_ids)
+        )
+
+        cursor.execute(
+            f"""
+            UPDATE vehicle_movement_events
+            SET recording_id = %s
+            WHERE event_id IN ({placeholders})
+            """,
+            (recording_id, *movement_event_ids)
+        )
+
+        updated_count = cursor.rowcount
+        db.commit()
+
+        return updated_count
+
+    except Exception:
+        if db is not None:
+            db.rollback()
+        raise
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if db is not None:
+            db.close()
+
 
 CAMERA_NAME = "SCPS_WEBCAM_01"
 
@@ -330,6 +445,11 @@ class MockParkingOccupancyTracker:
 # ==================================================
 
 def run_live_camera(camera_index=0):
+
+    # VEHICLE MOVEMENT TRACKING
+    tracked_slot_plate = None
+    tracked_slot_confidence = None
+    movement_event_ids = []
 
     # ----------------------------------------------
     # SELECT MOCK PARKING SLOT
@@ -659,6 +779,33 @@ def run_live_camera(camera_index=0):
 
                 if occupancy_result["departure_confirmed"]:
 
+                    # ==================================
+                    # RECORD VEHICLE EXIT
+                    # ==================================
+
+                    if tracked_slot_plate is not None:
+
+                        try:
+                            movement_id = save_vehicle_movement_event(
+                                camera_id=CAMERA_ID,
+                                plate_number=tracked_slot_plate,
+                                movement_type="EXIT",
+                                confidence=tracked_slot_confidence,
+                                event_time=occupancy_result.get("departure_event_time")
+                            )
+
+                            movement_event_ids.append(movement_id)
+
+                            print("Vehicle EXIT recorded.")
+                            print("Movement Event ID:", movement_id)
+
+                            # Reset tracking after confirmed departure
+                            tracked_slot_plate = None
+                            tracked_slot_confidence = None
+
+                        except Exception as error:
+                            print("EXIT movement save failed:", error)
+
                     if completed_enforcement_plates:
 
                         print(
@@ -914,6 +1061,41 @@ def run_live_camera(camera_index=0):
                                 "Confidence:",
                                 confidence
                             )
+
+                            # ==================================
+                            # RECORD VEHICLE ENTRY
+                            # ==================================
+
+                            if occupancy_result["status"] == "OCCUPIED":
+
+                                if tracked_slot_plate is None:
+
+                                    try:
+                                        movement_id = save_vehicle_movement_event(
+                                            camera_id=CAMERA_ID,
+                                            plate_number=plate_candidate,
+                                            movement_type="ENTRY",
+                                            confidence=confidence
+                                        )
+
+                                        tracked_slot_plate = plate_candidate
+                                        tracked_slot_confidence = confidence
+                                        movement_event_ids.append(movement_id)
+
+                                        print("Vehicle ENTRY recorded.")
+                                        print("Movement Event ID:", movement_id)
+
+                                    except Exception as error:
+                                        print("ENTRY movement save failed:", error)
+
+                                elif tracked_slot_plate == plate_candidate:
+                                    print("Duplicate ENTRY skipped.")
+
+                                else:
+                                    print(
+                                        "Another vehicle is already associated with this slot:",
+                                        tracked_slot_plate
+                                    )
 
                             # ==================================
                             # SAVE OCR DATABASE RECORD
@@ -1373,6 +1555,24 @@ def run_live_camera(camera_index=0):
             if recording_id is not None:
                 print("\nCCTV recording stored successfully.")
                 print("Recording ID:", recording_id)
+                # Link ENTRY and EXIT events to this CCTV recording
+                if movement_event_ids:
+                    try:
+                        updated_count = attach_recording_to_movement_events(
+                            movement_event_ids,
+                            recording_id
+                        )
+
+                        print(
+                            "Movement events linked to CCTV recording:",
+                            updated_count
+                        )
+
+                    except Exception as error:
+                        print(
+                            "Unable to link movement events to recording:",
+                            error
+                        )
             else:
                 print(
                     "\nCCTV upload failed. "
